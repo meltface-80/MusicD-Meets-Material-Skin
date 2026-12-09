@@ -41,9 +41,12 @@ object Server {
      * (NativeReceiver.updatePlayer) and its toolbar colours (updateToolbarColors), and starts on [player] when given.
      */
     fun materialUrl(base: String, player: String? = null): String {
-        val q = linkedMapOf("appSettings" to SETTINGS_LINK, "appQuit" to QUIT_LINK, "nativePlayer" to "1", "nativeColors" to "1")
+        // The app's links as written: Material takes appSettings and appQuit raw (it decodes only some parameters, the
+        // player among them), so an encoded link would be a path on Lyrion, not the app's. Neither holds & = or #.
+        val raw = "appSettings=$SETTINGS_LINK&appQuit=$QUIT_LINK"
+        val q = linkedMapOf("nativePlayer" to "1", "nativeColors" to "1")
         if (!player.isNullOrBlank()) q["player"] = player
-        return base.trimEnd('/') + "/material/?" + q.entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
+        return base.trimEnd('/') + "/material/?" + raw + "&" + q.entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
     }
 
     /** Whether [url] is Material on [base] (the WebView keeps it; anything else opens in the browser). */
