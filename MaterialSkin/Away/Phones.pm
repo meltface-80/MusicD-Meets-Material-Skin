@@ -14,6 +14,7 @@ use Plugins::MaterialSkin::Away::Nested;
 use Time::HiRes ();
 use Digest::SHA1 ();
 use JSON::XS ();
+use Plugins::MaterialSkin::Away::PhoneFiles;
 use Plugins::MaterialSkin::Away::Relay;
 use Plugins::MaterialSkin::Away::PhoneLevel;
 use Plugins::MaterialSkin::Away::VolumeCap;
@@ -56,7 +57,9 @@ sub _start {
 	my $id = $p->{id};
 	$p->{relay} = Plugins::MaterialSkin::Away::Relay->new({ mac => $id, name => $p->{name}, maxRate => $p->{maxRate}, dir => _dir($id), log => $log,
 		send => sub { _tell($p, shift) },
-		stalled => sub { _stalled($id) } })->start;
+		stalled => sub { _stalled($id) },
+		# which track each is, for a phone that keeps tracks ahead (PhoneFiles.pm): played by its id when it is ready
+		identify => sub { my $c = Slim::Player::Client::getClient($id) or return $_[1]->(undef); Plugins::MaterialSkin::Away::PhoneFiles::identify($c, @_) } })->start;
 	$log->info("phone player \"$p->{name}\" ($id) started") if $log;
 	_up($id, 10);
 }

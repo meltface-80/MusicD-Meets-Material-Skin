@@ -94,6 +94,41 @@ subtest 'Lyrion asks for the name' => sub {
 	is($setd->[1], "\0Test phone\0", 'SETD with the phone\'s name');
 };
 
+# A phone that keeps tracks ahead (PhoneFiles.pm identify): a track the plugin holds whole goes by its id and Lyrion's
+# stream is let go; one not ready yet is the player's bytes, as before.
+subtest 'by its id once ready, else the bytes' => sub {
+	my $ready = 1;
+	$relay->{identify} = sub { $_[1]->('42', 0, $ready, 'opus128') };
+	@toPhone = ();
+	my %was = map { ("$_->[1]" => 1) } @Slim::Networking::Async::OPENED;
+	toPlayer('strm', strm());
+	my ($track) = map { $_->[1] } grep { $_->[0]{PeerPort} == 9000 && !$was{"$_->[1]"} } @Slim::Networking::Async::OPENED;
+	my ($add) = grep { $_->{cmd} eq 'add' } @toPhone;
+	is_deeply([ @$add{qw(track_id form start_ms)}, ${ $add->{ready} } ], ['42', 'opus128', 0, 1], 'the add names the track, its form, ready');
+	fromPlayer();
+	syswrite($track, "HTTP/1.0 200 OK\r\nContent-Type: audio/flac\r\n\r\nfLaC");
+	Slim::Networking::Select::readable($_->[0]) for grep { $_->[0] != $relay->{sock} } values %Slim::Networking::Select::READ;
+	my $seq = $add->{seq};
+	ok($relay->item($seq, 0)->{failed}, 'Lyrion\'s stream let go: nothing of it for /phone/track');
+	is_deeply([events(fromPlayer())], ['RESP'], 'DSCO and STMd held until the phone starts it (the trap)');
+	$relay->phoneEvent({ ev => 'started', seq => $seq, ms => 0, form => 'opus128' });
+	is_deeply([events(fromPlayer())], ['STMs', 'DSCO', 'STMd'], 'started from its id: STMs, DSCO, STMd');
+	close $track;
+
+	$ready = 0;
+	@toPhone = ();
+	%was = map { ("$_->[1]" => 1) } @Slim::Networking::Async::OPENED;
+	toPlayer('strm', strm(autostart => '0'));
+	($track) = map { $_->[1] } grep { $_->[0]{PeerPort} == 9000 && !$was{"$_->[1]"} } @Slim::Networking::Async::OPENED;
+	($add) = grep { $_->{cmd} eq 'add' } @toPhone;
+	is_deeply([ $add->{track_id}, ${ $add->{ready} } ], ['42', 0], 'not ready: named, but not ready');
+	syswrite($track, "HTTP/1.0 200 OK\r\nContent-Type: audio/flac\r\n\r\nfLaC" . ('y' x 100));
+	Slim::Networking::Select::readable($_->[0]) for grep { $_->[0] != $relay->{sock} } values %Slim::Networking::Select::READ;
+	ok(!$relay->item($add->{seq}, 0)->{failed} && $relay->item($add->{seq}, 0)->{size} == 104, 'the player\'s bytes read for the phone');
+	close $track;
+	delete $relay->{identify};
+};
+
 $relay->stop;
 ok(!-d "$tmp/relay", 'stopped: its folder gone');
 done_testing;

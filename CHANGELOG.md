@@ -17,6 +17,13 @@
   for Lyrion and for the phone, This phone as a player with its name, away quality and maximum volume); the phone's
   own player (ExoPlayer, following Lyrion's commands from the plugin, reporting back); the phone's Tailscale engine.
   CI builds the debug APK with the engine.
+- Tracks kept ahead (Mallard's cache ahead, library tracks): the plugin keeps the next tracks of a phone's queue ready
+  in its form (`PhoneFiles.pm`: the file itself, or Opus made by the helper, kept LRU in 2 GB), one making at a time and
+  only for the newest ask; `/musicd/api/phone/ahead`, `/phone/file`, `/phone/at`. The relay plays a track by its id once
+  the plugin holds it whole (else the player's bytes, as before). The app fetches them whole into its cache
+  (`TrackCache`, `PhoneAhead`; Settings → This phone: how many, how much room), plays from there, plays on from there in
+  Lyrion's order while the event channel is down, and on return tells Lyrion where it got to and takes up Lyrion's
+  restart of that track without starting it again. Tried against a real Lyrion with a stand-in phone.
 - The phone's player on the lock screen and in its notification (`PhoneSession`): title, artist, album and cover
   from Lyrion's `status`, read when the relay hears of a change and every 15 seconds while it plays; previous,
   play/pause, next, seek and headset buttons are Lyrion's commands for the phone's player, pause also silencing the

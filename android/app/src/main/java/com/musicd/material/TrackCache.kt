@@ -1,0 +1,53 @@
+package com.musicd.material
+
+import android.content.Context
+import com.musicd.material.core.CachePlan
+import java.io.File
+
+/**
+ * THE PHONE'S KEPT TRACKS (Mallard's StreamCache): each a file named by its key (CachePlan.fileName: the track's id and
+ * form), in the app's own cache folder. NO RACES: a track is written as "<name>.part" and renamed into place only when
+ * it is whole (as long as Lyrion said), so a file under its name is always a whole track; only PhoneAhead's one thread
+ * writes; a file being played is never let go to make room.
+ */
+class TrackCache(context: Context) {
+    val dir = File(context.applicationContext.cacheDir, "ahead").apply { mkdirs() }
+
+    fun file(key: String): File? = CachePlan.fileName(key)?.let { File(dir, it) }
+    fun holds(key: String): Boolean = file(key)?.isFile == true
+    /** Played now: the last to go when room is made. */
+    fun touch(key: String) { file(key)?.setLastModified(System.currentTimeMillis()) }
+
+    private fun kept(): List<File> = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }.orEmpty()
+    fun used(): Long = kept().sumOf { it.length() }
+    fun clear() { dir.listFiles()?.forEach { if (!it.name.endsWith(".part")) it.delete() } }
+
+    /** Lyrion's [path] kept as [key]: whole, or not at all. Blocking; [stop] is asked between pieces. */
+    fun fetch(base: String, path: String, key: String, stop: () -> Boolean): Boolean {
+        val f = file(key) ?: return false
+        val part = File(dir, f.name + ".part")
+        val c = Lyrion.open(base, path, 200_000)   // the plugin may hold the answer while it makes the track (3 minutes)
+        try {
+            if (c.responseCode != 200) return false
+            val want = c.contentLengthLong
+            c.inputStream.use { i -> part.outputStream().use { o ->
+                val buf = ByteArray(64 * 1024)
+                while (true) { if (stop()) return false; val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n) }
+            } }
+            if (part.length() == 0L || (want >= 0 && part.length() != want)) return false
+            return part.renameTo(f)
+        } catch (_: Exception) {
+            return false
+        } finally {
+            c.disconnect()
+            part.delete()   // gone already when it was renamed
+        }
+    }
+
+    /** Room made under [cap] bytes, the least recently used first, never one of [keep] (keys). */
+    fun trim(cap: Long, keep: Set<String>) {
+        val names = keep.mapNotNull { CachePlan.fileName(it) }.toSet()
+        val files = kept().associateBy { it.name }
+        for (n in CachePlan.trim(files.values.map { CachePlan.Kept(it.name, it.length(), it.lastModified()) }, cap, names)) files[n]?.delete()
+    }
+}

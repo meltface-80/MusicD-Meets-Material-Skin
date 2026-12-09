@@ -61,6 +61,7 @@ fun SettingsPhone() {
         }
     }
     Note("At home every track is bit-perfect. Opus uses far less data on mobile networks: about 9 MB a track at 256 kbps.")
+    SettingsAhead()
     Card("Maximum volume") {
         Item("Never louder than", if (max >= 100f) "No maximum" else "${max.roundToInt()}%")
         Slider(max, { max = it }, Modifier.padding(horizontal = 16.dp), valueRange = 0f..100f, steps = 19,

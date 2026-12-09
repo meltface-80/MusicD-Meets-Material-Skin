@@ -9,14 +9,22 @@ package Plugins::MaterialSkin::Away::ApiPhone;
 #   GET  /musicd/api/phone/track?player_id=&seq=[&q=opus] → one track as Lyrion sent it (bit-perfect), or its Opus (made
 #        by the opus helper, never on Lyrion's thread); sent once it is all here (a minute at most), Range by Lyrion's own sender
 #   GET  /musicd/api/phone/players                  → the phones' players
+# and its tracks kept ahead (PhoneFiles.pm):
+#   GET  /musicd/api/phone/ahead?player_id=&count=[&q=opus] → { tracks: [{ id, title, artist, album }] }: the next [count]
+#        library tracks after the playing one, in Lyrion's play order; from then on the plugin keeps that many ready
+#   GET  /musicd/api/phone/file?id=[&q=opus]        → the track itself (bit-perfect) or its Opus, once ready (3 minutes at
+#        most), Range by Lyrion's own sender
+#   POST /musicd/api/phone/at {player_id, track_id, ms, playing} → Lyrion goes where the phone got to while it played on
+#        from its cache by itself
 
 use strict;
 use Plugins::MaterialSkin::Away::Opus;
+use Plugins::MaterialSkin::Away::PhoneFiles;
 use Plugins::MaterialSkin::Away::Phones;
 
-sub routes { ('phone/events' => \&_events, 'phone/track' => \&_track,
+sub routes { ('phone/events' => \&_events, 'phone/track' => \&_track, 'phone/ahead' => \&_ahead, 'phone/file' => \&_file,
 	'phone/players' => sub { $_[1]->(200, { players => Plugins::MaterialSkin::Away::Phones::list() }) }) }
-sub posts { ('phone/hello' => \&_hello, 'phone/bye' => \&_bye, 'phone/report' => \&_report) }
+sub posts { ('phone/hello' => \&_hello, 'phone/bye' => \&_bye, 'phone/report' => \&_report, 'phone/at' => \&_at) }
 
 my $ID = qr/^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/i;
 
@@ -71,6 +79,32 @@ sub _track {
 		return $done->(503, { error => "The track isn't all here" }) unless shift && $it;
 		$done->(200, { __file => $it->{file}, type => $it->{mime} }, { 'X-Content-Type-Options' => 'nosniff' });
 	});
+}
+
+sub _player { my $id = shift // ''; $id =~ $ID ? Slim::Player::Client::getClient($id) : undef }
+
+sub _ahead {
+	my ($q, $done) = @_;
+	my $client = _player(_q($q->{player_id})) or return $done->(404, { error => 'No such player' });
+	my $count = _q($q->{count}) // 0;
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, ("$count" =~ /^\s*(\d+)/ ? $1 : 0), _opus($q), sub { $done->(200, { tracks => shift }) });
+}
+
+sub _file {
+	my ($q, $done) = @_;
+	Plugins::MaterialSkin::Away::PhoneFiles::serve(_q($q->{id}), _opus($q), sub {
+		my ($code, $path, $type, $why) = @_;
+		$path ? $done->($code, { __file => $path, type => $type }, { 'X-Content-Type-Options' => 'nosniff' }) : $done->($code, { error => $why });
+	});
+}
+
+sub _at {
+	my ($q, $done) = @_;
+	my $client = _player('' . ($q->{player_id} // '')) or return $done->(404, { error => 'No such player' });
+	my $tid = '' . ($q->{track_id} // '');
+	return $done->(400, { error => 'track_id required' }) unless $tid =~ /^\d+$/;
+	my $ms = defined $q->{ms} && !ref $q->{ms} && "$q->{ms}" =~ /^\d+(?:\.\d+)?$/ ? 0 + $q->{ms} : 0;
+	Plugins::MaterialSkin::Away::PhoneFiles::at($client, $tid, $ms, $q->{playing} && $q->{playing} ne 'false' ? 1 : 0, $done);
 }
 
 1;

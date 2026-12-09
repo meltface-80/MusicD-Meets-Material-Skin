@@ -2,6 +2,7 @@ package com.musicd.material
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.musicd.material.core.CachePlan
 import com.musicd.material.core.Login
 import com.musicd.material.core.PhoneId
 import com.musicd.material.core.PhoneStream
@@ -52,6 +53,12 @@ object Store {
     /** The phone player's maximum volume (the plugin's "limit"), 0–100: kept so it holds before the channel opens. */
     fun maxVolume(c: Context) = p(c).getInt("max_volume", 100)
     fun setMaxVolume(c: Context, v: Int) = p(c).edit().putInt("max_volume", v.coerceIn(0, 100)).apply()
+
+    /** Tracks kept ahead on the phone (CachePlan.COUNTS; 0 none), and the space they may take. */
+    fun aheadCount(c: Context) = CachePlan.count(p(c).getInt("ahead_count", CachePlan.COUNT_DEFAULT))
+    fun setAheadCount(c: Context, n: Int) = p(c).edit().putInt("ahead_count", CachePlan.count(n)).apply()
+    fun aheadGb(c: Context) = CachePlan.sizeGb(p(c).getInt("ahead_gb", CachePlan.SIZE_DEFAULT_GB))
+    fun setAheadGb(c: Context, gb: Int) = p(c).edit().putInt("ahead_gb", CachePlan.sizeGb(gb)).apply()
 
     /** The Tailscale engine has joined the tailnet at least once (its state is on disk too). */
     fun engineJoined(c: Context) = p(c).getBoolean("engine_joined", false)

@@ -26,6 +26,10 @@ object PhoneStream {
     }
     fun eventsPath(playerId: String) = "/musicd/api/phone/events?player_id=" + enc(playerId)
     fun trackPath(playerId: String, seq: Int, form: String?) = "/musicd/api/phone/track?player_id=" + enc(playerId) + "&seq=" + seq + query(form)
+    /** The plugin's tracks kept ahead (PhoneFiles.pm): the next [count] after the playing one, kept in [form]. */
+    fun aheadPath(playerId: String, count: Int, form: String?) = "/musicd/api/phone/ahead?player_id=" + enc(playerId) + "&count=" + count + query(form)
+    /** Library track [trackId] in [form] (null or "orig": the file itself). */
+    fun filePath(trackId: String, form: String?) = "/musicd/api/phone/file?id=" + enc(trackId) + query(form?.takeIf { it != "orig" })
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 }
 
@@ -43,6 +47,8 @@ data class RelayCommand(
     val cmd: String, val seq: Int = 0, val mime: String = "", val fresh: Boolean = false, val play: Boolean = false,
     val gainDb: Double? = null, val text: String = "", val level: Int? = null, val delta: Int = 0, val mute: Boolean? = null,
     val max: Int? = null,
+    /** An add's library track (PhoneFiles.pm identify), [startMs] into it; [ready]: the plugin holds it whole in [form]. */
+    val trackId: String? = null, val startMs: Long = 0, val ready: Boolean = false, val form: String? = null,
 ) {
     companion object {
         private val KNOWN = setOf("add", "drop", "stop", "pause", "resume", "say", "volume", "limit")
@@ -54,7 +60,10 @@ data class RelayCommand(
             if (cmd !in KNOWN) return null
             return when (cmd) {
                 "add", "drop" -> if (j.optInt("seq", 0) <= 0) null else RelayCommand(cmd, j.optInt("seq"), j.optString("mime"),
-                    j.optBoolean("fresh"), j.optBoolean("play"), if (!j.has("gain_db") || j.isNull("gain_db")) null else j.optDouble("gain_db"))
+                    j.optBoolean("fresh"), j.optBoolean("play"), if (!j.has("gain_db") || j.isNull("gain_db")) null else j.optDouble("gain_db"),
+                    trackId = j.opt("track_id")?.toString()?.takeIf { TrackSource.okId(it) },
+                    startMs = j.optLong("start_ms", 0).coerceAtLeast(0), ready = j.optBoolean("ready"),
+                    form = j.optString("form").takeIf { TrackSource.okForm(it) })
                 "say" -> j.optString("text").trim().takeIf { it.isNotEmpty() }?.let { RelayCommand("say", text = it) }
                 "limit" -> j.optDouble("max", Double.NaN).takeIf { !it.isNaN() }?.let { RelayCommand("limit", max = Math.round(it).toInt().coerceIn(0, 100)) }
                 "volume" -> volume(j)

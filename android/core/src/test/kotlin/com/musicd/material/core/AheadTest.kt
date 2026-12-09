@@ -1,0 +1,82 @@
+package com.musicd.material.core
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AheadTest {
+    private fun add(json: String) = RelayCommand.parse(json)!!
+
+    @Test fun theAddNamesItsTrack() {
+        // As Relay.pm sends it for a phone that keeps tracks ahead.
+        val c = add("""{"cmd":"add","seq":7,"mime":"audio/flac","fresh":true,"play":true,"gain_db":null,"track_id":"42","start_ms":61500,"ready":true,"form":"opus128"}""")
+        assertEquals("42", c.trackId); assertEquals(61_500L, c.startMs); assertTrue(c.ready); assertEquals("opus128", c.form)
+        val bytes = add("""{"cmd":"add","seq":8,"mime":"audio/flac","track_id":null,"start_ms":0,"ready":false}""")
+        assertNull(bytes.trackId); assertNull(bytes.form); assertFalse(bytes.ready)
+        assertEquals("42", add("""{"cmd":"add","seq":9,"track_id":42}""").trackId)   // a number is an id too
+        assertNull(add("""{"cmd":"add","seq":9,"track_id":"../42"}""").trackId)
+        assertNull(add("""{"cmd":"add","seq":9,"track_id":"4","form":"wav"}""").form)
+    }
+
+    @Test fun keysAndFiles() {
+        assertEquals("t42:orig", CachePlan.key("42", null))
+        assertEquals("t42:opus96", CachePlan.key("42", "opus96"))
+        assertEquals("t42_opus96", CachePlan.fileName("t42:opus96"))
+        assertNull(CachePlan.fileName("t42:../x")); assertNull(CachePlan.fileName("x42:orig")); assertNull(CachePlan.fileName("t4/2:orig"))
+        assertEquals(5, CachePlan.count(7)); assertEquals(10, CachePlan.count(10)); assertEquals(2, CachePlan.sizeGb(3))
+    }
+
+    @Test fun whatToFetch() {
+        val held = setOf("t2:opus")
+        assertEquals(listOf("t3:opus", "t4:opus"), CachePlan.toFetch(listOf("2", "3", "3", "4"), "opus", held::contains))
+        assertEquals(listOf("t2:orig"), CachePlan.toFetch(listOf("2"), null, held::contains))
+    }
+
+    @Test fun trimmedLeastRecentlyUsedFirstNeverWhatPlays() {
+        val kept = listOf(CachePlan.Kept("a", 100, 1), CachePlan.Kept("b", 100, 2), CachePlan.Kept("c", 100, 3), CachePlan.Kept("d", 100, 4))
+        assertEquals(listOf("a", "b"), CachePlan.trim(kept, 200, emptySet()))
+        assertEquals(listOf("b", "c"), CachePlan.trim(kept, 200, setOf("a")))
+        assertEquals(emptyList<String>(), CachePlan.trim(kept, 400, emptySet()))
+    }
+
+    @Test fun whereATrackPlaysFrom() {
+        val ready = add("""{"cmd":"add","seq":1,"track_id":"42","ready":true,"form":"opus128"}""")
+        val notReady = add("""{"cmd":"add","seq":1,"track_id":"42","ready":false,"form":"opus128"}""")
+        val none = add("""{"cmd":"add","seq":1}""")
+        assertEquals(TrackSource.Cache("t42:opus128"), TrackSource.of(ready, "opus", setOf("t42:opus128", "t42:opus")::contains))
+        assertEquals(TrackSource.Cache("t42:opus"), TrackSource.of(notReady, "opus", setOf("t42:opus")::contains))
+        assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(notReady, "opus", setOf("t42:orig")::contains))
+        assertEquals(TrackSource.ById("42", "opus128"), TrackSource.of(ready, "opus", emptySet<String>()::contains))
+        assertEquals(TrackSource.Bytes, TrackSource.of(notReady, "opus", emptySet<String>()::contains))
+        assertEquals(TrackSource.Bytes, TrackSource.of(none, null, { true }))
+    }
+
+    @Test fun playingOnInLyrionsOrder() {
+        val order = listOf("5", "6", "7")
+        val held = setOf("5", "6", "7")::contains
+        assertEquals("5", OfflineQueue.next(order, "4", "4", held))   // the one asked at: the first of the order
+        assertEquals("6", OfflineQueue.next(order, "4", "5", held))
+        assertNull(OfflineQueue.next(order, "4", "7", held))           // the end of what was asked
+        assertNull(OfflineQueue.next(order, "4", "9", held))           // not in it
+        assertNull(OfflineQueue.next(order, "4", null, held))
+        assertNull(OfflineQueue.next(order, "4", "5", setOf("7")::contains))   // 6 not held: never skipped to 7
+    }
+
+    @Test fun theSamePlayingWhenBack() {
+        assertTrue(OfflineQueue.same("5", 40_000, "5", 42_000))
+        assertFalse(OfflineQueue.same("5", 40_000, "5", 60_000))
+        assertFalse(OfflineQueue.same("5", 40_000, "6", 40_000))
+        assertFalse(OfflineQueue.same(null, 0, "5", 0))
+    }
+
+    @Test fun thePaths() {
+        assertEquals("/musicd/api/phone/ahead?player_id=02%3A4d%3A00%3A00%3A00%3A01&count=5&q=opus&kbps=128",
+            PhoneStream.aheadPath("02:4d:00:00:00:01", 5, "opus128"))
+        assertEquals("/musicd/api/phone/file?id=42", PhoneStream.filePath("42", "orig"))
+        assertEquals("/musicd/api/phone/file?id=42&q=opus", PhoneStream.filePath("42", "opus"))
+        assertEquals(JSONObject().length(), 0)
+    }
+}

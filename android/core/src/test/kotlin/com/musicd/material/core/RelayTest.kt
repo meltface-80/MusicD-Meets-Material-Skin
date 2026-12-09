@@ -8,7 +8,7 @@ import org.junit.Test
 class RelayTest {
     @Test fun anAdd() {
         val c = RelayCommand.parse("""{"cmd":"add","seq":7,"mime":"audio/flac","fresh":true,"play":true,"gain_db":-6.5,"track_id":"12"}""")!!
-        assertEquals(RelayCommand("add", 7, "audio/flac", fresh = true, play = true, gainDb = -6.5), c)
+        assertEquals(RelayCommand("add", 7, "audio/flac", fresh = true, play = true, gainDb = -6.5, trackId = "12"), c)
         assertNull(RelayCommand.parse("""{"cmd":"add","seq":3,"gain_db":null}""")!!.gainDb)
     }
 

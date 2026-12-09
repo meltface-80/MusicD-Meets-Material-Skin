@@ -18,6 +18,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -41,6 +42,8 @@ class PhoneService : Service() {
     private var player: ExoPlayer? = null
     private var relay: PhoneRelay? = null
     private var session: PhoneSession? = null
+    private var ahead: PhoneAhead? = null
+    private val cache by lazy { TrackCache(this) }
     @Volatile private var playerId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -73,9 +76,11 @@ class PhoneService : Service() {
         p.stop(); p.clearMediaItems()
         session?.release()
         val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() }).also { session = it; it.start() }
+        ahead?.stop()
+        val a = PhoneAhead(this, id, cache).also { ahead = it }
         val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
         relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
-            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed).also { it.start() }
+            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a).also { it.start() }
     }
 
     /** Lyrion let the player go (it restarted): hello again, on the relay's own thread. */
@@ -90,7 +95,9 @@ class PhoneService : Service() {
     /** Each address resolved where Lyrion is now; a connection gone quiet given up on in seconds, and asked again. */
     private val sources by lazy {
         val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5_000).setReadTimeoutMs(65_000).setAllowCrossProtocolRedirects(true)
-        val routed = ResolvingDataSource.Factory(http) { spec ->
+        // A track from the phone's cache is a file of its own; any other is a path on Lyrion, sent where it is now.
+        val routed = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
+            if (spec.uri.scheme != null) return@Factory spec
             val base = Reach.base ?: throw java.io.IOException("Lyrion can't be reached")
             val there = spec.withUri(Uri.parse(base.trimEnd('/') + spec.uri.toString()))
             Lyrion.login?.let { there.withAdditionalHeaders(mapOf("Authorization" to it)) } ?: there
@@ -117,6 +124,7 @@ class PhoneService : Service() {
     override fun onDestroy() {
         relay?.stop(); relay = null
         session?.release(); session = null
+        ahead?.stop(); ahead = null
         player?.release(); player = null
         val id = playerId
         val base = Reach.base

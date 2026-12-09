@@ -11,7 +11,7 @@ package Plugins::MaterialSkin::Away::Relay;
 # then sent STMs, DSCO, STMd. A track queued behind one playing sends them as soon as it is fully read.
 # Every socket is non-blocking and registered "idle" (it runs while Lyrion is busy in a scan, as its own players' do);
 # the stream request goes in ONE write (Lyrion reads an HTTP request blocking, 10 s, when it comes in pieces).
-#   new({ mac, name, maxRate, dir, log, send(ev), stalled(), identify(fresh, cb(id|undef, start ms, ready)) })
+#   new({ mac, name, maxRate, dir, log, send(ev), stalled(), identify(fresh, cb(id|undef, start ms, ready, form)) })
 #   ->start, ->stop, ->phoneEvent({ ev, seq, ms, playing, form }), ->item(seq, opus), ->whole(seq, opus, ms, cb(ok)) —
 #   [opus] 0 the file, else the Opus bitrate (256, 128, 96: item 177) —
 #   ->quiet (seconds since the phone was heard), ->nowPlaying, ->playing, ->holdsCurrent
@@ -197,7 +197,7 @@ sub _stream {
 		return if $told++;
 		Slim::Utils::Timers::killTimers($it, \&_late);
 		return unless $self->{items}{$n};
-		my ($id, $startMs, $ready) = @_;
+		my ($id, $startMs, $ready, $form) = @_;
 		$it->{tid} = $id;   # which track it is, for its signal path on Now playing (ApiZones, item 180)
 		$startMs = $id ? int($startMs || 0) : 0;
 		$self->_note("-> phone: add #$n, " . ($it->{start} ? 'a fresh start' : 'next') . ', ' . ($id ? "track $id by its id" . ($startMs ? " from $startMs ms" : '') : "as the player's bytes") . " ($it->{mime})");
@@ -205,11 +205,11 @@ sub _stream {
 		# now in the phone's form (a start part-way into one still being made plays the player's bytes: no length to seek in)
 		$self->{send}->({ cmd => 'add', seq => 0 + $n, mime => $it->{mime}, fresh => $it->{start} ? \1 : \0,
 			play => ($it->{autostart} == 1 || $it->{autostart} == 3) ? \1 : \0, gain_db => $it->{gainDb}, track_id => $id,
-			start_ms => 0 + $startMs, ready => $ready ? \1 : \0 });
-		# THE PLUGIN PLAYS IT, NOT LYRION (owner, 1 Dec: "LMS doesn't technically play it"): a track the phone plays by its id
-		# (the app's RelayCommand.byId: from the start, or part-way into a whole file) needs nothing of Lyrion's stream — a
-		# Qobuz or TIDAL one was fetched twice, once here for nothing. Let go as soon as Lyrion answers (or now, if it has).
-		if ($id && (!$startMs || $ready)) { $it->{byId} = 1; $self->_fromPlugin($it) if $it->{answered} }
+			start_ms => 0 + $startMs, ready => $ready ? \1 : \0, ($id ? (form => $form // 'orig') : ()) });
+		# THE PLUGIN PLAYS IT, NOT LYRION: a track the plugin holds WHOLE in the phone's form (PhoneFiles.pm) is played by
+		# its id — from the phone's cache, or fetched by id — and needs nothing of Lyrion's stream: let go as soon as Lyrion
+		# answers (or now, if it has). One not ready yet is the player's bytes, as before.
+		if ($id && $ready) { $it->{byId} = 1; $self->_fromPlugin($it) if $it->{answered} }
 	};
 	return $add->(undef) unless $self->{identify};
 	Slim::Utils::Timers::setTimer($it, Time::HiRes::time() + 1.5, \&_late, $add);

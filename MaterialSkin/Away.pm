@@ -11,6 +11,7 @@ use Slim::Utils::Log;
 use Plugins::MaterialSkin::Away::Api;
 use Plugins::MaterialSkin::Away::Helper;
 use Plugins::MaterialSkin::Away::Listener;
+use Plugins::MaterialSkin::Away::PhoneFiles;
 use Plugins::MaterialSkin::Away::Phones;
 use Plugins::MaterialSkin::Away::ResumeInPlace;
 use Plugins::MaterialSkin::Away::Tailscale;
@@ -23,6 +24,7 @@ sub init {
 	Plugins::MaterialSkin::Away::VolumeCap::init($log);
 	Plugins::MaterialSkin::Away::ResumeInPlace::init($log);
 	Plugins::MaterialSkin::Away::Phones::init($log);
+	Plugins::MaterialSkin::Away::PhoneFiles::init($log);
 	Plugins::MaterialSkin::Away::Listener::init();
 	Plugins::MaterialSkin::Away::Api::init($log);
 	Plugins::MaterialSkin::Away::Tailscale::init($log, \&Plugins::MaterialSkin::Away::Listener::port, \@Plugins::MaterialSkin::Away::Listener::PREFIXES);
