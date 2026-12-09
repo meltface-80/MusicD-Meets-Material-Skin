@@ -85,7 +85,7 @@ This skin installs **as Material** — it replaces the stock Material skin rathe
 
 Updates then arrive through Lyrion's plugin manager like any other plugin.
 
-> **Why the version is `100.x`:** Lyrion keeps only the highest version when two repositories list a plugin with the same name, and this skin must keep the name `MaterialSkin`. The `100.` prefix makes it outrank stock Material (6.x), so stock Material won't install or update over it. The real skin version is what follows the prefix (`100.1.0.21` = `1.0.21`).
+> **Why the version is `100.x`:** Lyrion keeps only the highest version when two repositories list a plugin with the same name, and this skin must keep the name `MaterialSkin`. The `100.` prefix makes it outrank stock Material (6.x), so stock Material won't install or update over it. The real skin version is what follows the prefix (`100.1.1.0` = `1.1.0`).
 
 ### Manually
 
@@ -106,6 +106,15 @@ If you installed from the plugin repository, Lyrion picks up new versions itself
 1. Bump `<version>` in `MaterialSkin/install.xml` (keep the `100.` prefix, e.g. `100.1.0.22`).
 1. Run `python3 build.py`. It writes `dist/MusicD-meets-Material-v<version>.zip` and regenerates `repo.xml` with that zip's URL and SHA1.
 1. Commit `MaterialSkin/`, `dist/` and `repo.xml` together and push to `main`. Lyrion checks the SHA1, so `repo.xml` must always match the zip it points at.
+
+The Android app keeps the same version (`android/app/build.gradle.kts`: `versionName` is the skin's version,
+`versionCode` major·10000 + minor·100 + patch). Its release build is signed with the owner's key, which is never in
+the repository. Set four repository secrets once (Settings → Secrets and variables → Actions):
+`MUSICD_KEYSTORE_BASE64` (the `.jks` file, base64), `MUSICD_KEYSTORE_PASSWORD`, `MUSICD_KEY_ALIAS` and
+`MUSICD_KEY_PASSWORD`. Then Actions → **Android release** → Run workflow builds `MusicD-Material-<version>.apk` as the
+run's artifact (no tag, no GitHub release). To build it yourself, set `MUSICD_KEYSTORE` to the `.jks` file's path and
+the other three, then `cd android && ./gradlew :app:assembleRelease`; without them the build is left unsigned.
+Every update must be signed with the same key: Android won't install one signed with another over it.
 
 ## Versioning
 

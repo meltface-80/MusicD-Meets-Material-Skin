@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 1.1.0 (plugin 100.1.1.0, app 1.1.0) - 9 Dec 2026
+
 ### What's new
+- The app's release signing: the owner's key from the environment (CI's secrets), never in the repository; a
+  release build without it is left unsigned. `Android release` (run by hand) builds the signed APK.
 - Installs from Lyrion's plugin list: add `repo.xml` as an additional repository (README, Installation).
 - Groundwork for the MusicD Material Android app and its away-from-home playback: the quality gates
   (`npm run check`), CI, the helper programs that keep heavy work off Lyrion's one thread

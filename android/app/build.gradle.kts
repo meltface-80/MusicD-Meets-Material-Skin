@@ -20,8 +20,22 @@ android {
         applicationId = "com.musicd.material"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // The skin's own version (MaterialSkin/install.xml without its "100."): code = major·10000 + minor·100 + patch.
+        versionCode = 10100
+        versionName = "1.1.0"
+    }
+
+    // THE RELEASE KEY: the owner's, never in the repository. Given by the environment (CI's secrets; README, The Android
+    // app): MUSICD_KEYSTORE (the .jks file's path), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
+    // Without it a release build is left unsigned (app-release-unsigned.apk), never signed with the debug key.
+    val releaseKey = System.getenv("MUSICD_KEYSTORE")?.takeIf { it.isNotBlank() && file(it).isFile }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = file(releaseKey)
+            storePassword = System.getenv("MUSICD_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MUSICD_KEY_ALIAS")
+            keyPassword = System.getenv("MUSICD_KEY_PASSWORD")
+        }
     }
 
     buildFeatures {
@@ -33,8 +47,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key until the owner names a release key: a build for testing, never published.
-            signingConfig = signingConfigs.getByName("debug")
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -5,3 +5,7 @@ android/**/build/
 android/local.properties
 android/.kotlin/
 android/app/src/main/jniLibs/
+# The app's release key is the owner's: never committed (README, The Android app).
+*.jks
+*.keystore
+*.jks.base64*

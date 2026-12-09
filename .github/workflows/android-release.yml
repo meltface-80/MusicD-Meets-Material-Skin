@@ -1,0 +1,78 @@
+name: Android release
+
+# The app's signed release build, ONLY when the owner runs it (Actions -> Android release -> Run workflow): never on a
+# push, and it makes no tag and no GitHub release (CLAUDE.md, "Tags and releases"). Signed with the owner's key from
+# the repository's secrets (README, "The Android app and away from home"):
+#   MUSICD_KEYSTORE_BASE64 (the .jks, base64), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
+# The signed APK is kept as the run's artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Signed APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The key, from the secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUSICD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::MUSICD_KEYSTORE_BASE64 isn't set (README: The Android app)"; exit 1; fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Core tests
+        working-directory: android
+        run: ./gradlew --no-daemon :core:test
+      - name: The engine's commit
+        id: engine
+        run: echo "sha=$(grep -E '^[0-9a-f]{40}$' android/musicdnet.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: meltface-80/MusicD-LMS-Remote
+          ref: ${{ steps.engine.outputs.sha }}
+          path: musicdnet-src
+          sparse-checkout: musicdnet
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: musicdnet-src/musicdnet/go.mod
+          cache-dependency-path: musicdnet-src/musicdnet/go.sum
+      - name: Build the phone's Tailscale engine
+        working-directory: musicdnet-src/musicdnet
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+            -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libmusicdnet.so" .
+      - name: Build the signed app
+        working-directory: android
+        env:
+          MUSICD_KEYSTORE: ${{ runner.temp }}/release.jks
+          MUSICD_KEYSTORE_PASSWORD: ${{ secrets.MUSICD_KEYSTORE_PASSWORD }}
+          MUSICD_KEY_ALIAS: ${{ secrets.MUSICD_KEY_ALIAS }}
+          MUSICD_KEY_PASSWORD: ${{ secrets.MUSICD_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Signed, and named for its version
+        id: apk
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$apk" || { echo "::error::no signed APK (is the key right?)"; exit 1; }
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          v=$(grep -oE 'versionName = "[^"]+"' android/app/build.gradle.kts | cut -d'"' -f2)
+          cp "$apk" "MusicD-Material-$v.apk"
+          echo "name=MusicD-Material-$v" >> "$GITHUB_OUTPUT"
+      - name: The key let go
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}.apk
+          retention-days: 90
