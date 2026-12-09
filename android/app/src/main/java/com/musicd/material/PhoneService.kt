@@ -1,0 +1,128 @@
+package com.musicd.material
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.widget.Toast
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.musicd.material.core.PhoneStream
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/**
+ * THIS PHONE AS ONE OF LYRION'S PLAYERS, kept running while it is one (Settings → This phone): the phone says hello to
+ * the plugin (its player started under the id PhoneId names), and PhoneRelay plays what Lyrion sends it. Track addresses
+ * are relative and sent where Lyrion is NOW (Reach: home, or away through the phone's Tailscale) as each is opened.
+ * NO RACES: hello and bye run one at a time on one thread, in the order asked; a relay belongs to one hello (a newer
+ * start stops the old relay first); every player call is on the main thread.
+ */
+@OptIn(UnstableApi::class)
+class PhoneService : Service() {
+    private val main = Handler(Looper.getMainLooper())
+    private val work = Executors.newSingleThreadExecutor()
+    private var player: ExoPlayer? = null
+    private var relay: PhoneRelay? = null
+    @Volatile private var playerId: String? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        foreground()
+        if (intent?.action == ACTION_RESTART) { relay?.stop(); relay = null }
+        if (relay == null) work.execute { hello() }
+        return START_STICKY
+    }
+
+    /** Hello to the plugin (finding Lyrion first if need be), then the relay started on the main thread. */
+    private fun hello() {
+        val base = Reach.base ?: Reach.resolve(this).base
+        if (base == null) { main.postDelayed({ if (relay == null) work.execute { hello() } }, 15_000); return }
+        val id = runCatching {
+            Lyrion.post(base, "/musicd/api/phone/hello", JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this))
+                .put("max_rate", 192000), 30_000).text("player_id").ifEmpty { null }
+        }.getOrNull()
+        if (id == null) { main.postDelayed({ if (relay == null) work.execute { hello() } }, 15_000); return }
+        playerId = id
+        runCatching { Lyrion.post(base, "/musicd/api/players/$id/max-volume", JSONObject().put("max_volume", Store.maxVolume(this))) }
+        main.post { begin(id) }
+    }
+
+    private fun begin(id: String) {
+        relay?.stop()
+        val p = ensurePlayer()
+        p.stop(); p.clearMediaItems()
+        val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
+        relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
+            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }).also { it.start() }
+    }
+
+    /** Lyrion let the player go (it restarted): hello again, on the relay's own thread. */
+    private fun rehelloNow(): Boolean {
+        val base = Reach.base ?: return false
+        return runCatching {
+            Lyrion.post(base, "/musicd/api/phone/hello", JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this)).put("max_rate", 192000), 30_000)
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Each address resolved where Lyrion is now; a connection gone quiet given up on in seconds, and asked again. */
+    private val sources by lazy {
+        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5_000).setReadTimeoutMs(65_000).setAllowCrossProtocolRedirects(true)
+        val routed = ResolvingDataSource.Factory(http) { spec ->
+            val base = Reach.base ?: throw java.io.IOException("Lyrion can't be reached")
+            spec.withUri(Uri.parse(base.trimEnd('/') + spec.uri.toString()))
+        }
+        DefaultMediaSourceFactory(routed)
+    }
+
+    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build().also { player = it }
+
+    private fun foreground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "This phone as a player", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(Store.phoneName(this))
+            .setContentText("A player of Lyrion's: choose it in Material").setContentIntent(open).setOngoing(true).build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, n)
+    }
+
+    override fun onDestroy() {
+        relay?.stop(); relay = null
+        player?.release(); player = null
+        val id = playerId
+        val base = Reach.base
+        // Lyrion's player stopped (the plugin pauses it first if it plays), after everything else this thread was asked.
+        if (id != null && base != null) work.execute { runCatching { Lyrion.post(base, "/musicd/api/phone/bye", JSONObject().put("player_id", id), 15_000) } }
+        work.shutdown()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "phone"
+        private const val ACTION_RESTART = "restart"
+        fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, PhoneService::class.java)) } }
+        fun restart(c: Context) { runCatching { c.startForegroundService(Intent(c, PhoneService::class.java).setAction(ACTION_RESTART)) } }
+        fun stop(c: Context) { c.stopService(Intent(c, PhoneService::class.java)) }
+    }
+}

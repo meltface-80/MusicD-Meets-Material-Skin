@@ -1,0 +1,129 @@
+package com.musicd.material
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.musicd.material.core.Server
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Material in the app's own window. The way to Lyrion (Reach: home, or away over Tailscale) is decided off the main
+ * thread each time the app comes forward; Material is loaded again only when that way changed. Material's menu gains
+ * the app's Settings and Quit (its appSettings and appQuit links, caught here, never loaded); a page that isn't
+ * Lyrion's opens in the browser. While there is no way, the app says why (Overlay), in the skin's look.
+ */
+class MainActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private lateinit var cover: ComposeView
+    private lateinit var topBar: View
+    private lateinit var bottomBar: View
+    private val loadedFor = mutableStateOf<String?>(null)
+    private val state = mutableStateOf<Overlay.State>(Overlay.State.Finding)
+    private val generation = AtomicInteger()   // a decision overtaken by a newer one is dropped
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            setBackgroundColor(getColor(R.color.bg))
+            addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors), "NativeReceiver")
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = intercept(request.url.toString())
+            }
+        }
+        cover = ComposeView(this).apply { setContent { Overlay.Screen(state.value, ::settings, ::refresh) } }
+        // Edge to edge (Android 15 on): the phone's bars are strips of their own, coloured as Material's toolbars.
+        topBar = View(this).apply { setBackgroundColor(getColor(R.color.bg)) }
+        bottomBar = View(this).apply { setBackgroundColor(getColor(R.color.bg)) }
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val content = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(match, match)); addView(cover, FrameLayout.LayoutParams(match, match)) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(topBar, LinearLayout.LayoutParams(match, 0))
+            addView(content, LinearLayout.LayoutParams(match, 0, 1f))
+            addView(bottomBar, LinearLayout.LayoutParams(match, 0))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            topBar.layoutParams = topBar.layoutParams.apply { height = bars.top }
+            bottomBar.layoutParams = bottomBar.layoutParams.apply { height = bars.bottom }
+            root.setPadding(bars.left, 0, bars.right, 0)
+            insets
+        }
+        setContentView(root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    /** The way decided afresh, off the main thread; Material (re)loaded when it changed. */
+    private fun refresh() {
+        val mine = generation.incrementAndGet()
+        if (loadedFor.value == null) { state.value = Overlay.State.Finding; cover.visibility = View.VISIBLE }
+        Thread({
+            val r = Reach.resolve(this)
+            runOnUiThread {
+                if (mine != generation.get() || isDestroyed) return@runOnUiThread
+                val base = r.base
+                if (base == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE; return@runOnUiThread }
+                state.value = Overlay.State.Ready(r.way)
+                cover.visibility = View.GONE   // Material's own, every touch
+                if (loadedFor.value != base) { loadedFor.value = base; web.loadUrl(Server.materialUrl(base)) }
+                if (Store.phoneOn(this)) PhoneService.start(this)
+            }
+        }, "reach").start()
+    }
+
+    private fun intercept(url: String): Boolean = when (Server.link(url)) {
+        Server.Link.SETTINGS -> { settings(); true }
+        Server.Link.QUIT -> { finishAndRemoveTask(); true }
+        Server.Link.NONE -> {
+            val base = loadedFor.value
+            if (base != null && Server.isMaterial(base, url)) false
+            else { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }; true }
+        }
+    }
+
+    private fun settings() = startActivity(Intent(this, SettingsActivity::class.java))
+
+    /** Material's toolbar colours, for the phone's own bars (light icons on a light bar: Material's light themes). */
+    private fun colors(top: String, bottom: String) = runOnUiThread {
+        val t = runCatching { Color.parseColor(top) }.getOrNull() ?: return@runOnUiThread
+        val b = runCatching { Color.parseColor(bottom) }.getOrNull() ?: t
+        topBar.setBackgroundColor(t)
+        bottomBar.setBackgroundColor(b)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = Color.luminance(t) > 0.5f
+            isAppearanceLightNavigationBars = Color.luminance(b) > 0.5f
+        }
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+}

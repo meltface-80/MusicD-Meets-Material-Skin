@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A red note on the skin's dark ground: two stems joined by a beam, each with its head. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFC3C44"
+        android:pathData="M46,34 L74,28 L74,66 A8,7 0 1,1 70,60 L70,40 L50,44 L50,72 A8,7 0 1,1 46,66 Z" />
+</vector>

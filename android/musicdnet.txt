@@ -1,0 +1,3 @@
+# The phone's Tailscale engine (libmusicdnet.so): Mallard's musicdnet, built by CI (.github/workflows/ci.yml) from this
+# commit of meltface-80/MusicD-LMS-Remote for Android on 64-bit ARM. Raise it deliberately, as engine.txt's build is.
+fb7bdcf068881945a706475e6240d15be90a8b48

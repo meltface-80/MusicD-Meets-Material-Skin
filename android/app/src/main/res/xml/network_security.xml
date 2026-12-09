@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lyrion on the home network has no TLS; away, the app talks to its own Tailscale engine on 127.0.0.1, and the tailnet
+     encrypts. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

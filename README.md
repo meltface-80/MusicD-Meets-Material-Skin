@@ -29,6 +29,28 @@ Crucially, it is a **re-base onto stock Material**, keeping the original `Plugin
 - **Themed classic settings pages** to match, where reachable.
 - **Drop-in** — no extra dependencies; it replaces the Material skin.
 
+## The Android app and away from home
+
+**MusicD Material** for Android (`android/`) opens Material in its own window, with native Settings in the skin's
+look (its dark glass, red accent and bold headers), and brings Mallard's away-from-home playback:
+
+- **This phone as a player.** Settings → This phone makes the phone one of Lyrion's players; choose it in Material
+  like any other, or move a queue to it. At home every track is bit-perfect; away, each comes as the file itself or as
+  Opus (256, 128 or 96 kbps) made in Lyrion by a helper program, never on Lyrion's own thread.
+- **Away from home over Tailscale.** Settings → Away from home switches Lyrion onto your tailnet (the plugin fetches
+  and checks the Tailscale engine, then runs it; no Tailscale on the server) and signs the phone in (the same engine,
+  inside the app; no VPN, no Tailscale app). When Lyrion doesn't answer at home, the app reaches it through the
+  tailnet. Only your own devices get in, and only to Material and the app's routes: never Lyrion's settings pages.
+- **A player's maximum volume**, held by Lyrion and by the phone.
+
+The server half lives in `MaterialSkin/Away/` and serves the app at `/musicd/api/`; it sits beside Mallard's plugin
+without clashing (its phones are `02:4d:…`, its node `musicd-lyrion`). CI builds a debug APK on every push, with the
+phone's Tailscale engine built from the Mallard commit `android/musicdnet.txt` pins; the engine runs on 64-bit ARM
+phones (elsewhere the app works at home only). On Windows' packaged Lyrion helper programs can't run, so there is no
+Opus and no away from home there.
+
+To build it yourself: `cd android && ./gradlew :core:test :app:assembleDebug`.
+
 ## Requirements
 
 - Lyrion Music Server (Material-compatible release).

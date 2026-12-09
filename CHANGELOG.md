@@ -12,5 +12,10 @@
   program; Lyrion joins your tailnet by itself (the pinned Tailscale engine, fetched on switch-on and checked and
   unpacked by a helper), and lets in only Material's own paths from your own devices. A player's maximum volume.
   The app's routes are under `/musicd/api/`. Started from Material's `initPlugin`, inside an eval.
+- **MusicD Material for Android** (`android/`): Material in the app's own window, its menu gaining the app's
+  Settings and Quit; native Settings pages in the skin's look (Lyrion found on the network or typed, Away from home
+  for Lyrion and for the phone, This phone as a player with its name, away quality and maximum volume); the phone's
+  own player (ExoPlayer, following Lyrion's commands from the plugin, reporting back); the phone's Tailscale engine.
+  CI builds the debug APK with the engine.
 - The plugin carries Mallard's `opusenc` and `mallarddsp` builds (`MaterialSkin/Bin/`, held to their sha256
   manifest); `build.py` keeps their execute bit in the zip.

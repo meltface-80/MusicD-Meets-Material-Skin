@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same values as core's Palette (PaletteTest holds them to musicd-np.css). -->
+<resources>
+    <color name="bg">#FF232325</color>
+    <color name="accent">#FFFC3C44</color>
+    <color name="text">#FFFFFFFF</color>
+</resources>
