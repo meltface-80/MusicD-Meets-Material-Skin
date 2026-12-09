@@ -11,6 +11,8 @@ plugins {
  * away-from-home playback — the phone as one of Lyrion's players, reached over the owner's tailnet. The phone's
  * Tailscale engine (libmusicdnet.so, 64-bit ARM only) is Mallard's musicdnet built by CI at the commit
  * android/musicdnet.txt names (.github/workflows/ci.yml); a build without it runs everything but Away from home.
+ * The native code (src/main/cpp, the NDK and CMake): Mallard's USB audio driver, for a DAC on the phone's port, and
+ * Media3's Opus decoder over libopus, for Opus in float.
  */
 android {
     namespace = "com.musicd.material"
@@ -23,7 +25,12 @@ android {
         // The skin's own version (MaterialSkin/install.xml without its "100."): code = major·10000 + minor·100 + patch.
         versionCode = 10100
         versionName = "1.1.0"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
+
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 
     // THE RELEASE KEY: the owner's, never in the repository. Given by the environment (CI's secrets; README, The Android
     // app): MUSICD_KEYSTORE (the .jks file's path), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
@@ -78,4 +85,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     // The phone's own player (PhoneService): each track as the plugin sends it, the file or its Ogg Opus.
     implementation("androidx.media3:media3-exoplayer:1.8.0")
+    // Media3's Opus decoder module, carried in src/main/java/androidx/media3/decoder/opus over the app's own libopus.
+    implementation("androidx.media3:media3-decoder:1.8.0")
+    implementation("androidx.media3:media3-extractor:1.8.0")
 }

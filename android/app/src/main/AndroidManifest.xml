@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- A DAC on the USB port, driven by the app's own USB audio driver (Settings → This phone → USB DAC; UsbDac.kt).
+         Not required: the app is the same without one. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <!-- Lyrion speaks plain HTTP at home, and the phone's Tailscale engine on 127.0.0.1 away: both are the app's own. -->
     <application
@@ -31,6 +34,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A USB audio device plugged in: Android offers the app, and the permission for the device comes with the
+                 choice. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_device_filter" />
         </activity>
 
         <activity

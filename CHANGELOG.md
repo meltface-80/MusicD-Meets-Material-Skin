@@ -6,6 +6,12 @@
 - The lock screen while the phone plays on by itself: the track's title, artist, album and cover (fetched with the
   tracks kept ahead; `/phone/ahead` now names the playing track too), its own position, and the buttons acting on
   the phone's own player; back in touch, Lyrion's view again.
+- A USB DAC on the phone (Mallard's driver, ported): Settings → This phone → USB DAC shows what is on the port and what
+  it takes; with USB direct on the phone's player plays through the app's own USB Audio Class driver at the track's own
+  rate and the DAC's depth. The DAC's own volume control (or fixed at full, or a software gain for a DAC with none), a
+  limit, the volume keys and lock screen moving it; Lyrion's ReplayGain still applied; a pulled DAC pauses the player
+  (Lyrion told) instead of carrying on through the loudspeaker. Opus decoded to float by the app's own libopus.
+  Native code (`android/app/src/main/cpp`), built with the NDK by CI.
 
 ### Fixed
 - The app's Settings rows did nothing when tapped (the index, a found Lyrion, Tailscale's sign-in and sign-out): the

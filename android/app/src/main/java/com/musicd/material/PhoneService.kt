@@ -17,11 +17,15 @@ import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.musicd.material.core.PhoneStream
 import org.json.JSONObject
@@ -32,6 +36,8 @@ import java.util.concurrent.Executors
  * the plugin (its player started under the id PhoneId names), and PhoneRelay plays what Lyrion sends it. Track addresses
  * are relative and sent where Lyrion is NOW (Reach: home, or away through the phone's Tailscale) as each is opened.
  * Its notification and the lock screen are PhoneSession's: what plays, with Lyrion's buttons for this player.
+ * ITS SOUND goes through WordsSink and UsbAudioSink, so with USB direct on a DAC on the port takes it (UsbDac); the app's
+ * own Opus decoder (libopus, float) is preferred to Android's 16-bit one.
  * NO RACES: hello and bye run one at a time on one thread, in the order asked; a relay belongs to one hello (a newer
  * start stops the old relay first); every player call is on the main thread.
  */
@@ -45,6 +51,11 @@ class PhoneService : Service() {
     private var ahead: PhoneAhead? = null
     private val cache by lazy { TrackCache(this) }
     @Volatile private var playerId: String? = null
+    /** The sink, once the player is built: whether the DAC is what plays. */
+    @Volatile private var usbSink: UsbAudioSink? = null
+    private val onUsb: () -> Unit = { main.post { usbChanged() } }
+
+    override fun onCreate() { super.onCreate(); UsbDac.listen(onUsb) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -76,7 +87,7 @@ class PhoneService : Service() {
         p.stop(); p.clearMediaItems()
         session?.release()
         val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() },
-            ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start() }
+            ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start(); it.soundOn(usbSink?.usb == true) }
         ahead?.stop()
         val a = PhoneAhead(this, id, cache).also { ahead = it }
         val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
@@ -107,11 +118,42 @@ class PhoneService : Service() {
         DefaultMediaSourceFactory(routed)
     }
 
-    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this)
+    /** The one player, built once: its audio through WordsSink and UsbAudioSink, so a USB DAC can take it. */
+    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this, renderers())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build().also { player = it }
+
+    private fun renderers() = object : DefaultRenderersFactory(this) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+            WordsSink(UsbAudioSink(DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build(), context,
+                onRoute = { usb -> session?.soundOn(usb) }).also { usbSink = it })
+    }.setEnableAudioFloatOutput(true)
+        // The app's own Opus decoder (libopus, float out) ahead of Android's, which gives 16-bit: Opus at 24/48.
+        .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+
+    /**
+     * USB direct switched, or the DAC came or went: the sink decides when it is configured, so the track is taken up again
+     * from where it was and takes the new path. The DAC pulled out while playing through it: paused (Lyrion told, as the
+     * pause button does), never on through the loudspeaker.
+     */
+    private fun usbChanged() {
+        val p = player ?: return
+        val wasUsb = usbSink?.usb == true
+        session?.soundOn(wasUsb && UsbDriver.active)
+        val want = Store.usbDirect(this) && UsbDac.device() != null
+        if (wasUsb == want && (wasUsb || !UsbDriver.active)) return
+        val gone = wasUsb && UsbDac.device() == null
+        if (gone) { p.pause(); session?.button("pause") }
+        // Only a track under way is taken up again: an idle or finished player prepared would end at once (a "drained").
+        val underWay = p.mediaItemCount > 0 && (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
+        val playing = p.playWhenReady
+        if (underWay) p.stop()
+        if (!want) UsbDriver.close()
+        if (underWay) { p.prepare(); p.playWhenReady = playing }
+    }
 
     private fun foreground() {
         val nm = getSystemService(NotificationManager::class.java)
@@ -124,10 +166,11 @@ class PhoneService : Service() {
     }
 
     override fun onDestroy() {
+        UsbDac.unlisten(onUsb)
         relay?.stop(); relay = null
         session?.release(); session = null
         ahead?.stop(); ahead = null
-        player?.release(); player = null
+        player?.release(); player = null; usbSink = null
         val id = playerId
         val base = Reach.base
         // Lyrion's player stopped (the plugin pauses it first if it plays), after everything else this thread was asked.

@@ -8,7 +8,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
+import android.media.AudioAttributes
 import android.media.MediaMetadata
+import android.media.VolumeProvider
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -56,10 +58,26 @@ internal class PhoneSession(
     val session: MediaSession = MediaSession(service, "MusicDMaterialPhone").apply {
         setCallback(Buttons(), draw)
         // The phone plays it itself: the volume keys and the lock screen's slider move the phone's media volume.
-        setPlaybackToLocal(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        setPlaybackToLocal(ANDROID)
         setPlaybackState(state(null))
         isActive = true
+    }
+
+    /**
+     * The phone's sound went to a USB DAC ([usb] true) or back to Android: on the DAC, the volume keys and the lock
+     * screen's slider move the DAC's level (UsbDriver; shown fixed at fixed volume), not Android's media volume, which the
+     * DAC never hears. Drawn on the session's own thread.
+     */
+    fun soundOn(usb: Boolean) { draw.post { route(usb) } }
+
+    private fun route(usb: Boolean) {
+        if (!running) return
+        if (!usb) { session.setPlaybackToLocal(ANDROID); return }
+        val dac = UsbDriver.controlsVolume
+        session.setPlaybackToRemote(object : VolumeProvider(if (dac) VOLUME_CONTROL_ABSOLUTE else VOLUME_CONTROL_FIXED, 100, UsbDriver.level()) {
+            override fun onAdjustVolume(direction: Int) { if (direction != 0) UsbDriver.stepVolume(direction > 0); currentVolume = UsbDriver.level() }
+            override fun onSetVolumeTo(volume: Int) { UsbDriver.setVolume(volume); currentVolume = UsbDriver.level() }
+        })
     }
 
     private val tick = object : Runnable {
@@ -207,5 +225,9 @@ internal class PhoneSession(
         override fun onSkipToNext() = button("next")
         override fun onSkipToPrevious() = button("previous")
         override fun onSeekTo(pos: Long) = seek(pos)
+    }
+
+    private companion object {
+        val ANDROID: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     }
 }

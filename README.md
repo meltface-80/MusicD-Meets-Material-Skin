@@ -49,6 +49,13 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
 - **On the lock screen.** While the phone is a player, what it plays shows on the lock screen and in the
   notification, with its cover; previous, play/pause, next, seeking and a headset's buttons work Lyrion's own
   controls for the phone's player (pause silences the phone at once).
+- **A USB DAC, bit-perfect.** Settings → This phone → USB DAC (Mallard's driver): plug a DAC into the phone, allow it
+  once, switch USB direct on, and the phone's player feeds it through the app's own USB audio driver, at each track's
+  own rate and the DAC's own depth, Android's mixer out of the way (USB Audio Class 1 and 2). The DAC's level is its own
+  volume control where it has one (bit-perfect), or fixed at full for an amplifier, with a limit; the phone's volume
+  buttons and the lock screen move it. A rate the DAC doesn't take goes through Android as before; pulling the DAC out
+  pauses rather than carry on through the loudspeaker. Opus is decoded to float by the app's own libopus, so it reaches
+  the DAC at 24/48.
 - **A player's maximum volume**, held by Lyrion and by the phone.
 - **Lyrion with a password** (Lyrion → Settings → Advanced → Security): type it in the app's Settings → Lyrion and
   every request carries it, Material's pages, the phone's player and its tracks, at home and away. It is kept on the
@@ -60,7 +67,8 @@ phone's Tailscale engine built from the Mallard commit `android/musicdnet.txt` p
 phones (elsewhere the app works at home only). On Windows' packaged Lyrion helper programs can't run, so there is no
 Opus and no away from home there.
 
-To build it yourself: `cd android && ./gradlew :core:test :app:assembleDebug`.
+To build it yourself: `cd android && ./gradlew :core:test :app:assembleDebug`, with the Android NDK 27.2.12479018 and
+CMake 3.22.1 installed (the native code: the USB DAC driver, and libopus, fetched and checked by its SHA-256).
 
 ## Requirements
 

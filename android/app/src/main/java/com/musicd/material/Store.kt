@@ -60,6 +60,22 @@ object Store {
     fun aheadGb(c: Context) = CachePlan.sizeGb(p(c).getInt("ahead_gb", CachePlan.SIZE_DEFAULT_GB))
     fun setAheadGb(c: Context, gb: Int) = p(c).edit().putInt("ahead_gb", CachePlan.sizeGb(gb)).apply()
 
+    /**
+     * The USB DAC (Settings → This phone): USB direct (the phone player through the app's own driver); the DAC's level
+     * as the slider last set it (-1: start at UsbDriver.SAFE_START); fixed volume, when chosen (else by whether the DAC
+     * has a volume control); the slider's ceiling; and the device chosen when there is more than one ("vendor:product").
+     */
+    fun usbDirect(c: Context) = p(c).getBoolean("usb_direct", false)
+    fun setUsbDirect(c: Context, on: Boolean) = p(c).edit().putBoolean("usb_direct", on).apply()
+    fun usbVolume(c: Context) = p(c).getInt("usb_volume", -1)
+    fun setUsbVolume(c: Context, pct: Int) = p(c).edit().putInt("usb_volume", if (pct < 0) -1 else pct.coerceIn(0, 100)).apply()
+    fun usbFixed(c: Context, default: Boolean) = p(c).let { if (it.contains("usb_fixed")) it.getBoolean("usb_fixed", default) else default }
+    fun setUsbFixed(c: Context, on: Boolean) = p(c).edit().putBoolean("usb_fixed", on).apply()
+    fun usbLimit(c: Context) = p(c).getInt("usb_limit", 80).coerceIn(1, 100)
+    fun setUsbLimit(c: Context, pct: Int) = p(c).edit().putInt("usb_limit", pct.coerceIn(1, 100)).apply()
+    fun usbDevice(c: Context): String? = p(c).getString("usb_device", null)
+    fun setUsbDevice(c: Context, key: String?) = p(c).edit().apply { if (key.isNullOrBlank()) remove("usb_device") else putString("usb_device", key) }.apply()
+
     /** The Tailscale engine has joined the tailnet at least once (its state is on disk too). */
     fun engineJoined(c: Context) = p(c).getBoolean("engine_joined", false)
     fun setEngineJoined(c: Context, on: Boolean) = p(c).edit().putBoolean("engine_joined", on).apply()

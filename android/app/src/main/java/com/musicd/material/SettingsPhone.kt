@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /**
  * Settings → This phone: the phone as one of Lyrion's players (Material lists it with the others, and can move a queue
  * to it), its name, how its tracks come away from home, and its maximum volume (the plugin's VolumeCap: held by Lyrion
- * and by the phone).
+ * and by the phone); and a USB DAC on the phone's port (SettingsUsb).
  */
 @Composable
 fun SettingsPhone() {
@@ -80,4 +80,5 @@ fun SettingsPhone() {
             colors = SliderDefaults.colors(thumbColor = Look.accent, activeTrackColor = Look.accent, inactiveTrackColor = Look.hairline))
     }
     said?.let { Note(it) }
+    SettingsUsb()
 }
