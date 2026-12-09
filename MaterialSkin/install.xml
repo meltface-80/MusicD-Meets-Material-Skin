@@ -8,7 +8,7 @@
   <version>100.1.0.21</version>
   <defaultState>enabled</defaultState>
   <type>2</type>
-  <homepageURL>https://github.com/meltface-80/MusicD-LMS-Skin</homepageURL>
+  <homepageURL>https://github.com/meltface-80/MusicD-Meets-Material-Skin</homepageURL>
   <targetApplication>
     <minVersion>7.9.0</minVersion>
     <maxVersion>*</maxVersion>
