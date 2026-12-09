@@ -1,0 +1,13 @@
+{
+  "name": "musicd-meets-material",
+  "private": true,
+  "description": "MusicD meets Material: the Lyrion skin and its Android app. The scripts are the quality gates and the test suite (CLAUDE.md).",
+  "license": "MIT",
+  "scripts": {
+    "lines": "node tools/quality/file-length.js",
+    "perlsyntax": "node tools/quality/perl-syntax.js",
+    "gates": "npm run --silent lines && npm run --silent perlsyntax",
+    "test": "node --test tools/quality/quality.test.js && prove -r -I test/perl/lib test/perl",
+    "check": "npm run --silent gates && npm test"
+  }
+}

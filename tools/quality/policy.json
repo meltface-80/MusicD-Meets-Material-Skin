@@ -1,0 +1,33 @@
+{
+  "include": [
+    "MaterialSkin/**/*.pm",
+    "MaterialSkin/**/*.pl",
+    "MaterialSkin/HTML/material/html/css/musicd-*.css",
+    "MaterialSkin/HTML/material/html/js/musicd-*.js",
+    "test/**/*.t",
+    "test/**/*.pm",
+    "test/**/*.pl",
+    "tools/**/*.js",
+    "tools/**/*.py",
+    "build.py",
+    "android/**/*.kt",
+    "android/**/*.kts"
+  ],
+  "exclude": [
+    "**/build/**",
+    "**/*.min.js",
+    "**/*.min.css"
+  ],
+  "tests": [
+    "test/**",
+    "android/**/src/test/**"
+  ],
+  "length": {
+    "cap": 500,
+    "capTests": 800,
+    "watch": 400
+  },
+  "exempt": {
+    "MaterialSkin/Plugin.pm": "upstream LMS-Material's plugin, over the cap when the gate came; shrinks only, new code goes in modules of its own"
+  }
+}
