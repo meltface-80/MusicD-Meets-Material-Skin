@@ -51,11 +51,13 @@ subtest 'pure' => sub {
 	is(Plugins::MaterialSkin::Away::PhoneFiles::queueIndexOf($rows, '3'), 3, 'where a track is in the queue');
 	is(Plugins::MaterialSkin::Away::PhoneFiles::queueIndexOf($rows, '8'), undef, 'not in it');
 	is(Plugins::MaterialSkin::Away::PhoneFiles::mimeOf('flc'), 'audio/flac', 'a type as its MIME');
+	is(Plugins::MaterialSkin::Away::PhoneFiles::playingOf([ { id => 9, url => 'tidal://9' } ]), undef, 'a streaming one playing: not named');
 };
 
 subtest 'ahead: in order, one at a time, only the newest ask' => sub {
-	my $got;
-	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 3, 128, sub { $got = shift });
+	my ($got, $playing);
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 3, 128, sub { ($got, $playing) = @_ });
+	is_deeply($playing, { id => '1', title => 'T1', artist => 'A', album => 'B' }, 'the playing one named');
 	is_deeply([ map { $_->{id} } @$got ], [2, 3, 4], 'the next three after the playing one');
 	is($got->[0]{title}, 'T2', 'with their names');
 	is(scalar @makes, 1, 'one making at a time');

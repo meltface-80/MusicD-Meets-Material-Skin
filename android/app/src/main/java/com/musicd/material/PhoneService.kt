@@ -75,12 +75,14 @@ class PhoneService : Service() {
         val p = ensurePlayer()
         p.stop(); p.clearMediaItems()
         session?.release()
-        val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() }).also { session = it; it.start() }
+        val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() },
+            ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start() }
         ahead?.stop()
         val a = PhoneAhead(this, id, cache).also { ahead = it }
         val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
         relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
-            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a).also { it.start() }
+            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a,
+            playingOn = s::playingOn, inTouch = s::inTouch).also { it.start() }
     }
 
     /** Lyrion let the player go (it restarted): hello again, on the relay's own thread. */

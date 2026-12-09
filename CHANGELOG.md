@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### What's new
+- The lock screen while the phone plays on by itself: the track's title, artist, album and cover (fetched with the
+  tracks kept ahead; `/phone/ahead` now names the playing track too), its own position, and the buttons acting on
+  the phone's own player; back in touch, Lyrion's view again.
+
 ## 1.1.0 (plugin 100.1.1.0, app 1.1.0) - 9 Dec 2026
 
 ### What's new

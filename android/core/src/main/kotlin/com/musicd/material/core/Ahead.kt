@@ -1,5 +1,6 @@
 package com.musicd.material.core
 
+import org.json.JSONObject
 import kotlin.math.abs
 
 /*
@@ -39,6 +40,29 @@ object CachePlan {
             out += k.name; total -= k.bytes
         }
         return out
+    }
+}
+
+/**
+ * The plugin's answer to /phone/ahead: the next tracks' ids in Lyrion's order, the playing one's, and each one's names
+ * (what the lock screen shows while the phone plays on by itself).
+ */
+data class AheadAnswer(val ids: List<String>, val playing: String?, val names: Map<String, Names>) {
+    data class Names(val title: String, val artist: String, val album: String)
+
+    companion object {
+        fun parse(j: JSONObject?): AheadAnswer {
+            val names = LinkedHashMap<String, Names>()
+            fun named(o: JSONObject?): String? {
+                val id = o?.opt("id")?.toString()?.takeIf { TrackSource.okId(it) } ?: return null
+                names[id] = Names(o.str("title"), o.str("artist"), o.str("album"))
+                return id
+            }
+            val a = j?.optJSONArray("tracks")
+            val ids = (0 until (a?.length() ?: 0)).mapNotNull { named(a!!.optJSONObject(it)) }
+            return AheadAnswer(ids, named(j?.optJSONObject("playing")), names)
+        }
+        private fun JSONObject.str(k: String) = if (!has(k) || isNull(k)) "" else optString(k)
     }
 }
 

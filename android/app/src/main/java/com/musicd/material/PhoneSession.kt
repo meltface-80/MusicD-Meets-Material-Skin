@@ -33,6 +33,8 @@ internal class PhoneSession(
     private val service: Service, private val playerId: String, private val notificationId: Int, private val channel: String,
     /** Silence the phone's own player now (called on the main thread). */
     private val pauseHere: () -> Unit,
+    /** A button for the phone's own player while it plays on by itself: play, pause, next, previous, seek (ms). Main thread. */
+    private val ownButton: (String, Long) -> Unit = { _, _ -> },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val drawer = HandlerThread("phone-session").apply { start() }
@@ -41,6 +43,8 @@ internal class PhoneSession(
     private val readingQueued = AtomicBoolean(false)
     @Volatile private var running = true
     @Volatile private var now: NowPlaying? = null
+    /** While the phone plays on by itself (Lyrion out of reach): what it plays, as the relay says; Lyrion isn't asked. */
+    @Volatile private var local: NowPlaying? = null
     private var shown: String? = null      // the drawing thread's own
     private var art: Bitmap? = null        // the asking thread's own
     private var artKey: String? = null     // the asking thread's own
@@ -68,9 +72,25 @@ internal class PhoneSession(
     fun changed() { if (!running) return; draw.removeCallbacks(soon); draw.postDelayed(soon, 700) }
     private val soon = Runnable { refresh() }
 
+    /** The phone plays on by itself: [n] (its names from the tracks kept ahead), its cover [cover] from the cache. */
+    fun playingOn(n: NowPlaying, cover: java.io.File?) {
+        if (!running) return
+        local = n
+        runCatching { asks.execute {
+            val key = cover?.path
+            if (key != artKey) { artKey = key; art = cover?.let { f -> runCatching { picture(f.readBytes()) }.getOrNull() } }
+            val a = art
+            draw.post { local?.let { if (running) show(it, a) } }
+        } }
+    }
+
+    /** In touch with Lyrion again: what it says is shown once more. */
+    fun inTouch() { if (local == null) return; local = null; refresh() }
+
     /** A button: from the notification, the lock screen or a headset. */
     fun button(which: String) {
         if (!running) return
+        local?.let { l -> val b = if (which == "playpause") NowPlaying.toggle(l) else which; main.post { ownButton(b, 0) }; return }
         val b = if (which == "playpause") NowPlaying.toggle(now) else which
         val cmd = NowPlaying.command(b) ?: return
         if (b == "pause") main.post(pauseHere)
@@ -79,6 +99,7 @@ internal class PhoneSession(
     }
 
     private fun seek(ms: Long) {
+        if (local != null) { main.post { ownButton("seek", ms) }; return }
         val cmd = NowPlaying.command("seek", ms) ?: return
         runCatching { asks.execute { Reach.base?.let { base -> runCatching { Lyrion.rpc(base, playerId, cmd) } } } }
         refresh()
@@ -99,7 +120,9 @@ internal class PhoneSession(
 
     private fun read() {
         val base = Reach.base ?: return
+        if (local != null) return
         val n = runCatching { NowPlaying.parse(Lyrion.rpc(base, playerId, NowPlaying.STATUS)) }.getOrElse { return }
+        if (local != null) return   // a reading that straddled the phone's playing on by itself: not shown over it
         if (n?.cover != artKey) {
             artKey = n?.cover
             art = n?.cover?.let { c -> runCatching { picture(Lyrion.bytes(base, c)) }.getOrNull() }

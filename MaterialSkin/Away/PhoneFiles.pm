@@ -11,7 +11,7 @@ package Plugins::MaterialSkin::Away::PhoneFiles;
 # newer one began; one making per file (its waiters share it); the Opus is renamed into place whole by its helper.
 #   init($log), ahead($client, $count, $opus, $cb), identify($client, $fresh, $cb), ready($id, $opus),
 #   serve($id, $opus, $send), at($client, $trackId, $ms, $playing, $cb)
-#   own($row), idsAhead($rows), namesAhead($rows), queueIndexOf($rows, $id), mimeOf($type)   (pure)
+#   own($row), playingOf($rows), idsAhead($rows), namesAhead($rows), queueIndexOf($rows, $id), mimeOf($type)   (pure)
 
 use strict;
 use File::Spec::Functions qw(catdir catfile);
@@ -44,6 +44,13 @@ sub own {
 	return undef if $row->{remote} && $row->{remote} ne '0';
 	return undef if defined $row->{url} && length $row->{url} && $row->{url} !~ /^file:/i;
 	return '' . $row->{id};
+}
+# The playing one of [rows] (the first), named, when it is a library file: { id, title, artist, album }, else undef.
+sub playingOf {
+	my $rows = shift;
+	my $row = ref $rows eq 'ARRAY' ? $rows->[0] : undef;
+	my $id = own($row);
+	return defined $id ? { id => $id, map { ($_ => '' . ($row->{$_} // '')) } qw(title artist album) } : undef;
 }
 # The library ids of [rows] after the first (the playing one), each once, in order; [max] at most when given.
 sub idsAhead {
@@ -107,8 +114,9 @@ sub ready {
 	return $path ? 1 : 0;
 }
 
-# The next [count] library tracks after the playing one for [client] ({ id, title, artist, album }), and from now on
-# that many kept ready in [opus]'s form (0: the file itself).
+# The next [count] library tracks after the playing one for [client] ({ id, title, artist, album }), and the playing
+# one named (playingOf; what the phone shows while it plays on by itself), to [cb]; from now on that many kept ready in
+# [opus]'s form (0: the file itself).
 sub ahead {
 	my ($client, $count, $opus, $cb) = @_;
 	my $n = int($count || 0); $n = 0 if $n < 0; $n = MAX_COUNT if $n > MAX_COUNT;
@@ -120,7 +128,7 @@ sub ahead {
 	$w->{gen}++;
 	my $rows = _rows($client, $n + 1);
 	my ($ids, $names) = (idsAhead($rows, $n), namesAhead($rows));
-	$cb->([ map { +{ id => $_, %{ $names->{$_} || {} } } } @$ids ]);
+	$cb->([ map { +{ id => $_, %{ $names->{$_} || {} } } } @$ids ], playingOf($rows));
 	_keep($w, $ids);
 }
 

@@ -44,8 +44,8 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
 - **Tracks kept ahead, and playing on without a signal.** Settings → This phone → Tracks kept ahead (none, 3, 5, 10 or
   20; 5 unless chosen): Lyrion keeps the next tracks of its queue ready (the file, or its Opus made by a helper) and
   the phone fetches each whole into its own cache (1 to 8 GB, the least recently played going first), so they start at
-  once. When the signal goes the phone plays on from them in Lyrion's order; back in touch, Lyrion picks up where the
-  phone got to. Library tracks only: a streaming service's track comes as it plays.
+  once. When the signal goes the phone plays on from them in Lyrion's order, the lock screen showing each with its
+  cover; back in touch, Lyrion picks up where the phone got to. Library tracks only: a streaming service's track comes as it plays.
 - **On the lock screen.** While the phone is a player, what it plays shows on the lock screen and in the
   notification, with its cover; previous, play/pause, next, seeking and a headset's buttons work Lyrion's own
   controls for the phone's player (pause silences the phone at once).

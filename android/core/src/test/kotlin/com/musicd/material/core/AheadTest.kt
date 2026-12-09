@@ -72,6 +72,18 @@ class AheadTest {
         assertFalse(OfflineQueue.same(null, 0, "5", 0))
     }
 
+    @Test fun thePluginsAnswer() {
+        // As ApiPhone.pm answers (a real Lyrion's, the run in the CHANGELOG), with a streaming one playing: not named.
+        val a = AheadAnswer.parse(JSONObject("""{"tracks":[{"id":"2","title":"Tone-two","artist":"MusicD","album":"Tones"},
+            {"id":"4","title":"Tone-one","artist":null}],"playing":{"id":"3","title":"Tone-two","artist":"MusicD","album":"Tones"}}"""))
+        assertEquals(listOf("2", "4"), a.ids); assertEquals("3", a.playing)
+        assertEquals(AheadAnswer.Names("Tone-two", "MusicD", "Tones"), a.names["3"])
+        assertEquals("", a.names["4"]!!.artist)
+        val none = AheadAnswer.parse(JSONObject("""{"tracks":[{"id":"../x"}],"playing":null}"""))
+        assertEquals(emptyList<String>(), none.ids); assertNull(none.playing)
+        assertEquals(emptyList<String>(), AheadAnswer.parse(null).ids)
+    }
+
     @Test fun thePaths() {
         assertEquals("/musicd/api/phone/ahead?player_id=02%3A4d%3A00%3A00%3A00%3A01&count=5&q=opus&kbps=128",
             PhoneStream.aheadPath("02:4d:00:00:00:01", 5, "opus128"))

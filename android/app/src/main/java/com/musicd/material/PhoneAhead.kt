@@ -1,7 +1,9 @@
 package com.musicd.material
 
 import android.content.Context
+import com.musicd.material.core.AheadAnswer
 import com.musicd.material.core.CachePlan
+import com.musicd.material.core.NowPlaying
 import com.musicd.material.core.PhoneStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -16,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 internal class PhoneAhead(private val c: Context, private val playerId: String, private val cache: TrackCache) {
     /** Lyrion's order after [askedAt] (the track playing when asked), for playing on by itself (OfflineQueue). */
-    data class Plan(val order: List<String>, val askedAt: String?)
+    data class Plan(val order: List<String>, val askedAt: String?, val names: Map<String, AheadAnswer.Names> = emptyMap())
 
     @Volatile var plan = Plan(emptyList(), null)
         private set
@@ -46,14 +48,21 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
         val form = PhoneStream.opus(Reach.away, Store.quality(c))
         val now = current
         val j = runCatching { Lyrion.get(base, PhoneStream.aheadPath(playerId, count, form), 20_000) }.getOrNull() ?: return
-        val tracks = j.optJSONArray("tracks")
-        val ids = (0 until (tracks?.length() ?: 0)).mapNotNull { tracks!!.optJSONObject(it)?.text("id")?.ifEmpty { null } }
-        plan = Plan(ids, now)
+        val a = AheadAnswer.parse(j)
+        val ids = a.ids
+        plan = Plan(ids, now ?: a.playing, plan.names.filterKeys { it == now } + a.names)
+        // Each one's cover first (small): the lock screen's, while the phone plays on by itself.
+        for (id in listOfNotNull(a.playing) + ids.distinct()) {
+            if (gen.get() != mine || stopped) return
+            val f = cache.coverFile(id) ?: continue
+            if (!f.isFile) cache.fetchTo(base, "/music/$id/cover_${NowPlaying.COVER_PX}x${NowPlaying.COVER_PX}_o", f) { stopped }
+        }
         for (id in ids.distinct()) {
             if (gen.get() != mine || stopped) return
             val key = CachePlan.key(id, form)
             if (!cache.holds(key)) cache.fetch(base, PhoneStream.filePath(id, form), key) { stopped }
         }
-        cache.trim(Store.aheadGb(c) * 1024L * 1024L * 1024L, ids.map { CachePlan.key(it, form) }.toSet() + listOfNotNull(playing))
+        cache.trim(Store.aheadGb(c) * 1024L * 1024L * 1024L, ids.map { CachePlan.key(it, form) }.toSet() + listOfNotNull(playing),
+            (ids + listOfNotNull(a.playing)).toSet())
     }
 }

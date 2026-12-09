@@ -4,12 +4,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import com.musicd.material.core.CachePlan
+import com.musicd.material.core.NowPlaying
 import com.musicd.material.core.OfflineQueue
 import com.musicd.material.core.PhoneReport
 import com.musicd.material.core.PhoneStream
@@ -18,6 +20,7 @@ import com.musicd.material.core.SseReader
 import com.musicd.material.core.TrackSource
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.util.concurrent.Executors
@@ -44,6 +47,9 @@ internal class PhoneRelay(
     private val changed: () -> Unit = {},
     private val cache: TrackCache? = null,
     private val ahead: PhoneAhead? = null,
+    /** While the channel is down: what the phone plays by itself, for the lock screen ([inTouch]: back). Main thread. */
+    private val playingOn: (NowPlaying, File?) -> Unit = { _, _ -> },
+    private val inTouch: () -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val reports = Executors.newSingleThreadExecutor()
@@ -68,11 +74,12 @@ internal class PhoneRelay(
             ahead?.playing = keys[raw()]
             if (raw() > 0) ahead?.ask(ids[raw()])
             extend()
+            tellPlayingOn()
         }
-        override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) startedNow(); pos() }
+        override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) startedNow(); pos(); tellPlayingOn() }
         override fun onPlaybackStateChanged(state: Int) {
             if (state != Player.STATE_ENDED) return
-            if (offline) extend() else report("drained", seq(), 0, false)
+            if (offline) { extend(); tellPlayingOn() } else report("drained", seq(), 0, false)
         }
         override fun onPlayerError(error: PlaybackException) {
             val s = seq()
@@ -154,7 +161,7 @@ internal class PhoneRelay(
                     }
                 }
             }
-            if (running && !offline) { offline = true; main.post { extend() } }
+            if (running && !offline) { offline = true; main.post { extend(); tellPlayingOn() } }
             if (running) runCatching { Thread.sleep(2_000) }
         }
     }
@@ -184,6 +191,7 @@ internal class PhoneRelay(
     private fun back() {
         val r = raw()
         if (!running) return
+        inTouch()
         if (r > 0) {
             if (player.playbackState == Player.STATE_ENDED) report("drained", seq(), 0, false)
             else { started.remove(seq()); if (player.isPlaying) startedNow(); pos() }
@@ -194,6 +202,32 @@ internal class PhoneRelay(
         resyncUntil = SystemClock.elapsedRealtime() + OfflineQueue.RESYNC_MS
         post("/musicd/api/phone/at", JSONObject().put("player_id", playerId).put("track_id", id)
             .put("ms", player.currentPosition.coerceAtLeast(0)).put("playing", player.playWhenReady))
+    }
+
+    /** Down: what the phone plays by itself, told to the lock screen (its names kept with the tracks ahead). */
+    private fun tellPlayingOn() {
+        if (!offline || !running) return
+        val id = ids[raw()]
+        val names = id?.let { ahead?.plan?.names?.get(it) }
+        val p = ahead?.plan
+        val more = player.hasNextMediaItem() || (p != null && OfflineQueue.next(p.order, p.askedAt, id) { held(it) != null } != null)
+        val mode = if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) "play" else "pause"
+        playingOn(NowPlaying(names?.title.orEmpty(), names?.artist.orEmpty(), names?.album.orEmpty(),
+            player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0, player.currentPosition.coerceAtLeast(0), mode, null, more, true),
+            id?.let { cache?.coverFile(it) }?.takeIf { it.isFile })
+    }
+
+    /** The lock screen's button while the phone plays on by itself: on the phone's own player. */
+    fun ownButton(b: String, ms: Long) {
+        if (!running) return
+        when (b) {
+            "play" -> player.play()
+            "pause" -> player.pause()
+            "next" -> { extend(); if (player.hasNextMediaItem()) player.seekToNextMediaItem() }
+            "previous" -> player.seekToPrevious()
+            "seek" -> player.seekTo(ms.coerceAtLeast(0))
+        }
+        tellPlayingOn()
     }
 
     private fun resyncing() = SystemClock.elapsedRealtime() < resyncUntil && raw() < 0
