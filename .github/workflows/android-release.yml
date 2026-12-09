@@ -2,7 +2,7 @@ name: Android release
 
 # The app's signed release build, ONLY when the owner runs it (Actions -> Android release -> Run workflow): never on a
 # push, and it makes no tag and no GitHub release (CLAUDE.md, "Tags and releases"). Signed with the owner's key from
-# the repository's secrets (README, "The Android app and away from home"):
+# the repository's secrets (docs/DETAILS.md, "Releasing"):
 #   MUSICD_KEYSTORE_BASE64 (the .jks, base64), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
 # The signed APK is kept as the run's artifact.
 on:
@@ -27,7 +27,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.MUSICD_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::MUSICD_KEYSTORE_BASE64 isn't set (README: The Android app)"; exit 1; fi
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::MUSICD_KEYSTORE_BASE64 isn't set (docs/DETAILS.md: Releasing)"; exit 1; fi
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
       - name: Core tests
         working-directory: android

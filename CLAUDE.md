@@ -22,7 +22,7 @@ avoid bloat: no accidental tags, no automatic releases, no cluttered history.
 - Never auto-tag. No workflow, hook or script creates a tag or GitHub release
   on an ordinary commit or merge.
 - A plugin release is `MaterialSkin/install.xml`'s version (keep the `100.`
-  prefix, README explains why), then `python3 build.py`, committing
+  prefix, docs/DETAILS.md explains why), then `python3 build.py`, committing
   `MaterialSkin/`, `dist/` and `repo.xml` together.
 
 ## 3. Commits

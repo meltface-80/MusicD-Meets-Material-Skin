@@ -20,6 +20,9 @@
   tap was passed where a row's end is drawn, so it was never a tap and ran each time the row was drawn instead.
   `Item`'s tap is now its last parameter, and what sits at a row's end is named.
 
+### Changed
+- A short README (what it is, what it does, install, the Android app); the rest moved to `docs/DETAILS.md`.
+
 ## 1.1.0 (plugin 100.1.1.0, app 1.1.0) - 9 Dec 2026
 
 ### What's new

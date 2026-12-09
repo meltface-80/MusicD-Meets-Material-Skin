@@ -32,8 +32,8 @@ android {
     ndkVersion = "27.2.12479018"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
 
-    // THE RELEASE KEY: the owner's, never in the repository. Given by the environment (CI's secrets; README, The Android
-    // app): MUSICD_KEYSTORE (the .jks file's path), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
+    // THE RELEASE KEY: the owner's, never in the repository. Given by the environment (CI's secrets; docs/DETAILS.md,
+    // Releasing): MUSICD_KEYSTORE (the .jks file's path), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
     // Without it a release build is left unsigned (app-release-unsigned.apk), never signed with the debug key.
     val releaseKey = System.getenv("MUSICD_KEYSTORE")?.takeIf { it.isNotBlank() && file(it).isFile }
     signingConfigs {
