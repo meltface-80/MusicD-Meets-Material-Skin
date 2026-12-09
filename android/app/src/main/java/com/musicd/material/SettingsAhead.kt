@@ -30,9 +30,9 @@ fun SettingsAhead() {
     Card("Tracks kept ahead") {
         CachePlan.COUNTS.forEachIndexed { i, n ->
             if (i > 0) Rule()
-            Item(if (n == 0) "None" else "$n tracks", if (n == 0) "Each track comes as it plays" else null, onClick = { count = n; Store.setAheadCount(c, n) }) {
+            Item(if (n == 0) "None" else "$n tracks", if (n == 0) "Each track comes as it plays" else null, trailing = {
                 RadioButton(count == n, { count = n; Store.setAheadCount(c, n) }, colors = RadioButtonDefaults.colors(selectedColor = Look.accent))
-            }
+            }, onClick = { count = n; Store.setAheadCount(c, n) })
         }
     }
     Note("The phone fetches the next tracks of Lyrion's queue whole, so they start at once and play on when the signal goes; " +
@@ -40,9 +40,9 @@ fun SettingsAhead() {
     Card("Room on this phone") {
         CachePlan.SIZES_GB.forEachIndexed { i, n ->
             if (i > 0) Rule()
-            Item("$n GB", null, onClick = { gb = n; Store.setAheadGb(c, n) }) {
+            Item("$n GB", null, trailing = {
                 RadioButton(gb == n, { gb = n; Store.setAheadGb(c, n) }, colors = RadioButtonDefaults.colors(selectedColor = Look.accent))
-            }
+            }, onClick = { gb = n; Store.setAheadGb(c, n) })
         }
         Rule()
         Item("In use", if (used < 0) "…" else "%.1f GB".format(used / 1073741824.0), onClick = {

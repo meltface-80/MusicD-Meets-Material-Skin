@@ -55,9 +55,9 @@ fun SettingsPhone() {
     Card("Away from home, each track comes as") {
         PhoneStream.QUALITIES.forEachIndexed { i, (v, words) ->
             if (i > 0) Rule()
-            Item(words, if (v == "exact") "The file itself, untouched" else "24-bit/48 kHz, made in Lyrion from the file", onClick = { quality = v; Store.setQuality(c, v) }) {
+            Item(words, if (v == "exact") "The file itself, untouched" else "24-bit/48 kHz, made in Lyrion from the file", trailing = {
                 RadioButton(quality == v, { quality = v; Store.setQuality(c, v) }, colors = RadioButtonDefaults.colors(selectedColor = Look.accent))
-            }
+            }, onClick = { quality = v; Store.setQuality(c, v) })
         }
     }
     Note("At home every track is bit-perfect. Opus uses far less data on mobile networks: about 9 MB a track at 256 kbps.")

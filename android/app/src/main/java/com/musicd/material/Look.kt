@@ -85,9 +85,13 @@ fun Card(caption: String? = null, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** One row: its label, what it says now, and a tap or a switch. */
+/**
+ * One row: its label, what it says now, and a tap or a switch. The tap is the LAST parameter, so `Item("x") { open() }`
+ * is a tap; what sits at the row's end is named (`trailing = { … }`). (It was the other way round: a trailing lambda
+ * meant to be the tap was drawn as the row's end, so it never answered a tap and ran each time the row was drawn.)
+ */
 @Composable
-fun Item(label: String, value: String? = null, onClick: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+fun Item(label: String, value: String? = null, trailing: @Composable (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -101,10 +105,10 @@ fun Item(label: String, value: String? = null, onClick: (() -> Unit)? = null, tr
 
 @Composable
 fun Toggle(label: String, value: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    Item(label, value, onClick = if (enabled) ({ onChange(!on) }) else null) {
+    Item(label, value, trailing = {
         Switch(on, onCheckedChange = onChange, enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Look.accent, checkedThumbColor = Look.text, uncheckedTrackColor = Look.hairline))
-    }
+    }, onClick = if (enabled) ({ onChange(!on) }) else null)
 
 /** A line between rows, the skin's hairline. */
 @Composable
