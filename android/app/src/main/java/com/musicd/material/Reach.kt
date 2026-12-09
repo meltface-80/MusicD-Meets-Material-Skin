@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import com.musicd.material.core.Away
+import com.musicd.material.core.Login
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -16,6 +17,8 @@ import java.util.concurrent.TimeUnit
  */
 object Reach {
     data class Result(val way: Away.Way, val base: String?, val why: String = "")
+
+    const val LOGIN_WHY = "Lyrion asks for its username and password. Type them in Settings → Lyrion."
 
     @Volatile var current = Result(Away.Way.NONE, null)
         private set
@@ -33,8 +36,10 @@ object Reach {
     fun resolve(c: Context): Result {
         watch(c)
         val home = Store.home(c)
-        val homeAnswers = home != null && Lyrion.answers(home)
-        if (homeAnswers) {
+        val knock = if (home != null) Lyrion.knock(home) else Login.Knock.NONE
+        // Lyrion at home asks for its password: it is here, so not away; the person types it in Settings → Lyrion.
+        if (knock == Login.Knock.LOGIN) return set(c, Result(Away.Way.NONE, null, LOGIN_WHY))
+        if (knock == Login.Knock.ANSWERS) {
             // Lyrion's tailnet address, kept for when home doesn't answer (the plugin says it once it has joined).
             runCatching { Lyrion.get(home!!, "/musicd/api/status", 4_000).text("tailscale").takeIf { it.isNotEmpty() } }
                 .getOrNull()?.let { Store.setTailnet(c, it) }

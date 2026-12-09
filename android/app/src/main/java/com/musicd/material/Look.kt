@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -25,7 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -114,6 +120,15 @@ fun Action(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
 /** Words under a card: what a setting does. */
 @Composable
 fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = Look.dim, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))
+
+/** A line to type in, in the skin's look; [secret] hides it as typed (a password). */
+@Composable
+fun Field(value: String, onChange: (String) -> Unit, placeholder: String? = null, secret: Boolean = false) =
+    OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(12.dp), singleLine = true,
+        placeholder = placeholder?.let { { Text(it) } },
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = if (secret) KeyboardOptions(keyboardType = KeyboardType.Password) else KeyboardOptions.Default,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Look.accent, cursorColor = Look.accent, unfocusedBorderColor = Look.hairline))
 
 @Composable
 fun Gap() = Spacer(Modifier.heightIn(min = 12.dp))

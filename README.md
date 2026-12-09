@@ -45,6 +45,9 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
   notification, with its cover; previous, play/pause, next, seeking and a headset's buttons work Lyrion's own
   controls for the phone's player (pause silences the phone at once).
 - **A player's maximum volume**, held by Lyrion and by the phone.
+- **Lyrion with a password** (Lyrion → Settings → Advanced → Security): type it in the app's Settings → Lyrion and
+  every request carries it, Material's pages, the phone's player and its tracks, at home and away. It is kept on the
+  phone only (never backed up) and given only to your own Lyrion.
 
 The server half lives in `MaterialSkin/Away/` and serves the app at `/musicd/api/`; it sits beside Mallard's plugin
 without clashing (its phones are `02:4d:…`, its node `musicd-lyrion`). CI builds a debug APK on every push, with the

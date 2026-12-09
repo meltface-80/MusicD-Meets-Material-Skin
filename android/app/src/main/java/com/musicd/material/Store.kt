@@ -2,6 +2,7 @@ package com.musicd.material
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.musicd.material.core.Login
 import com.musicd.material.core.PhoneId
 import com.musicd.material.core.PhoneStream
 import java.util.UUID
@@ -13,6 +14,20 @@ object Store {
     /** Lyrion's address at home ("http://host:9000"), or null until one is chosen. */
     fun home(c: Context): String? = p(c).getString("home", null)
     fun setHome(c: Context, base: String?) = p(c).edit().putString("home", base).apply()
+
+    /**
+     * Lyrion's username and password, when it has one (kept in the app's own private settings, never backed up: the
+     * manifest's allowBackup is off). Setting them sets every call's header too (Lyrion.login).
+     */
+    fun loginUser(c: Context): String = p(c).getString("login_user", null).orEmpty()
+    fun loginPassword(c: Context): String = p(c).getString("login_password", null).orEmpty()
+    fun setLogin(c: Context, user: String?, password: String?) {
+        val u = user?.trim().orEmpty()
+        p(c).edit().apply { if (u.isEmpty()) { remove("login_user"); remove("login_password") } else { putString("login_user", u); putString("login_password", password.orEmpty()) } }.commit()
+        useLogin(c)
+    }
+    /** The kept login made every call's header (the app's start, and after a change). */
+    fun useLogin(c: Context) { Lyrion.login = Login.header(loginUser(c), loginPassword(c)) }
 
     /** Lyrion's tailnet address as the plugin last said it (its /musicd/api/status), for when home can't be reached. */
     fun tailnet(c: Context): String? = p(c).getString("tailnet", null)

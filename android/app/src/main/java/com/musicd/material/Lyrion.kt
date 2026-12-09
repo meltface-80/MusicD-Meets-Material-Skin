@@ -3,6 +3,7 @@ package com.musicd.material
 import android.content.Context
 import android.net.wifi.WifiManager
 import com.musicd.material.core.Discovery
+import com.musicd.material.core.Login
 import com.musicd.material.core.NowPlaying
 import org.json.JSONObject
 import java.net.DatagramPacket
@@ -19,12 +20,20 @@ import java.net.URL
 object Lyrion {
     class Failed(val code: Int, message: String) : Exception(message)
 
+    /** Lyrion's username and password as the Authorization header, when it has them (Store.setLogin); sent on every call. */
+    @Volatile var login: String? = null
+
+    /** A connection to Lyrion at [base], carrying its password when it has one. */
+    fun open(base: String, path: String, timeoutMs: Int): HttpURLConnection =
+        (URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
+            connectTimeout = minOf(timeoutMs, 5_000); readTimeout = timeoutMs
+            login?.let { setRequestProperty("Authorization", it) }
+        }
+
     /** One call: the answer as JSON, or [Failed] with the plugin's own words when it says no. */
     fun call(base: String, method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 15_000): JSONObject {
-        val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+        val c = open(base, path, timeoutMs)
         c.requestMethod = method
-        c.connectTimeout = minOf(timeoutMs, 5_000)
-        c.readTimeout = timeoutMs
         c.setRequestProperty("Accept", "application/json")
         if (body != null) {
             c.doOutput = true
@@ -49,8 +58,7 @@ object Lyrion {
 
     /** A file from Lyrion (a cover), at most [max] bytes. */
     fun bytes(base: String, path: String, max: Int = 4 shl 20, timeoutMs: Int = 10_000): ByteArray {
-        val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
-        c.connectTimeout = minOf(timeoutMs, 5_000); c.readTimeout = timeoutMs
+        val c = open(base, path, timeoutMs)
         try {
             if (c.responseCode != 200) throw Failed(c.responseCode, "Lyrion answered ${c.responseCode}")
             c.inputStream.use { i ->
@@ -62,8 +70,12 @@ object Lyrion {
         } finally { c.disconnect() }
     }
 
-    /** Whether Lyrion with this plugin answers at [base] within [timeoutMs]. */
-    fun answers(base: String, timeoutMs: Int = 2_500): Boolean = runCatching { get(base, "/musicd/api/ping", timeoutMs).optBoolean("ok") }.getOrDefault(false)
+    /** Whether Lyrion with this plugin answers at [base] within [timeoutMs], asks for its password, or neither. */
+    fun knock(base: String, timeoutMs: Int = 2_500): Login.Knock = try {
+        Login.knock(200, get(base, "/musicd/api/ping", timeoutMs).optBoolean("ok"))
+    } catch (e: Failed) { Login.knock(e.code, false) } catch (_: Exception) { Login.Knock.NONE }
+
+    fun answers(base: String, timeoutMs: Int = 2_500): Boolean = knock(base, timeoutMs) == Login.Knock.ANSWERS
 
     /** Every Lyrion on the home network that answers within [timeoutMs] (Wi-Fi's multicast lock held: some phones drop broadcasts). */
     fun discover(c: Context, timeoutMs: Int = 2_000): List<Discovery.Found> {

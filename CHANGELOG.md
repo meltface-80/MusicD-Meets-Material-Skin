@@ -21,6 +21,11 @@
   from Lyrion's `status`, read when the relay hears of a change and every 15 seconds while it plays; previous,
   play/pause, next, seek and headset buttons are Lyrion's commands for the phone's player, pause also silencing the
   phone at once. Lyrion is asked one thing at a time, in order, so a reading never straddles a command.
+- Lyrion with a password: Settings → Lyrion keeps its username and password and checks them against Lyrion; every
+  call, the phone's tracks and event channel, and Material's own pages (the WebView's password prompt, answered once,
+  only for the app's own Lyrion) carry them. A Lyrion asking for them says so instead of being taken for gone (it is
+  not tried away from home). Tried against a real Lyrion with its password on: the phone's whole round, both forms of
+  track and the buttons.
 - Tried in a real Lyrion (9.x, from source): a phone said hello, played two tracks bit-perfect and as Opus, was paused,
   resumed, capped and said goodbye; Lyrion joined a local engine; the tailnet door turned away unmarked callers.
   Log and answer text is plain ASCII now (Lyrion's log doubled the encoding of arrows and dashes); `ascii.t` keeps it so.

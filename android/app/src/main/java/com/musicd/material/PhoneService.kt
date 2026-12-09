@@ -92,7 +92,8 @@ class PhoneService : Service() {
         val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5_000).setReadTimeoutMs(65_000).setAllowCrossProtocolRedirects(true)
         val routed = ResolvingDataSource.Factory(http) { spec ->
             val base = Reach.base ?: throw java.io.IOException("Lyrion can't be reached")
-            spec.withUri(Uri.parse(base.trimEnd('/') + spec.uri.toString()))
+            val there = spec.withUri(Uri.parse(base.trimEnd('/') + spec.uri.toString()))
+            Lyrion.login?.let { there.withAdditionalHeaders(mapOf("Authorization" to it)) } ?: there
         }
         DefaultMediaSourceFactory(routed)
     }

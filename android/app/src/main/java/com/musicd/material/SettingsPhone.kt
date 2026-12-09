@@ -2,8 +2,6 @@ package com.musicd.material
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
@@ -48,8 +46,7 @@ fun SettingsPhone() {
         }
     }
     Card("Its name in Lyrion") {
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth().padding(12.dp), singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Look.accent, cursorColor = Look.accent, unfocusedBorderColor = Look.hairline))
+        Field(name, { name = it.take(60) })
         Action("Keep the name", Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
             Store.setPhoneName(c, name); said = "Kept: Lyrion takes it the next time the phone says hello."
             if (on) PhoneService.restart(c)

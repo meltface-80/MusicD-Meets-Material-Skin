@@ -15,7 +15,6 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -108,9 +107,9 @@ internal class PhoneRelay(
         while (running) {
             runCatching {
                 val base = Reach.base ?: throw IllegalStateException("Lyrion can't be reached")
-                val c = URL(base + PhoneStream.eventsPath(playerId)).openConnection() as HttpURLConnection
+                val c = Lyrion.open(base, PhoneStream.eventsPath(playerId), 45_000)   // the plugin pings every 15 s
                 conn = c
-                c.connectTimeout = 10_000; c.readTimeout = 45_000   // the plugin pings every 15 s
+                c.connectTimeout = 10_000
                 c.setRequestProperty("Accept", "text/event-stream")
                 if (c.responseCode == 404) { rehello(); throw IllegalStateException("Lyrion had let the player go") }
                 if (c.responseCode != 200) throw IllegalStateException("events: HTTP ${c.responseCode}")

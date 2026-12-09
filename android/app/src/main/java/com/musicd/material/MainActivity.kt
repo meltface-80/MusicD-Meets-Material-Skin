@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.HttpAuthHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.musicd.material.core.Login
 import com.musicd.material.core.Server
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -35,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private val loadedFor = mutableStateOf<String?>(null)
     private val state = mutableStateOf<Overlay.State>(Overlay.State.Finding)
     private val generation = AtomicInteger()   // a decision overtaken by a newer one is dropped
+    private var loginTried = false             // the kept password was given for this page (main thread's own)
+    private var loginRefused = false           // ...and Lyrion asked again: it didn't take it
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +52,8 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors), "NativeReceiver")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = intercept(request.url.toString())
+                override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) = password(handler, host)
+                override fun onPageFinished(view: WebView, url: String) { if (!loginRefused) loginTried = false }
             }
         }
         cover = ComposeView(this).apply { setContent { Overlay.Screen(state.value, ::settings, ::refresh) } }
@@ -92,10 +98,27 @@ class MainActivity : ComponentActivity() {
                 if (base == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE; return@runOnUiThread }
                 state.value = Overlay.State.Ready(r.way)
                 cover.visibility = View.GONE   // Material's own, every touch
-                if (loadedFor.value != base) { loadedFor.value = base; web.loadUrl(Server.materialUrl(base)) }
+                if (loadedFor.value != base) { loadedFor.value = base; loginTried = false; loginRefused = false; web.loadUrl(Server.materialUrl(base)) }
                 if (Store.phoneOn(this)) PhoneService.start(this)
             }
         }, "reach").start()
+    }
+
+    /**
+     * Lyrion asks Material's page for its password: the kept one, once, and only to the app's own Lyrion. Asked again
+     * (it didn't take it), or none kept: the page is left, and the app says what to do (Settings → Lyrion).
+     */
+    private fun password(handler: HttpAuthHandler, host: String) {
+        if (!loginTried && Lyrion.login != null && Login.forHost(loadedFor.value, host)) {
+            loginTried = true
+            handler.proceed(Store.loginUser(this), Store.loginPassword(this))
+            return
+        }
+        handler.cancel()
+        loginRefused = loginTried
+        loadedFor.value = null   // loaded afresh once the person has typed them
+        state.value = Overlay.State.NoWay(if (loginRefused) "Lyrion didn't take that username and password. Check them in Settings → Lyrion." else Reach.LOGIN_WHY, false)
+        cover.visibility = View.VISIBLE
     }
 
     private fun intercept(url: String): Boolean = when (Server.link(url)) {

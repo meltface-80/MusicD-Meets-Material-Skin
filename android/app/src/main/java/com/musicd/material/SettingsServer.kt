@@ -2,9 +2,6 @@ package com.musicd.material
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,12 +13,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.musicd.material.core.Discovery
+import com.musicd.material.core.Login
 import com.musicd.material.core.Server
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Settings → Lyrion: the Lyrion on the home network, found by its discovery or typed, checked before it is kept. */
+/**
+ * Settings → Lyrion: the Lyrion on the home network, found by its discovery or typed, checked before it is kept; and
+ * its username and password when it has one, checked against it as they are kept.
+ */
 @Composable
 fun SettingsServer() {
     val c = LocalContext.current
@@ -29,16 +30,37 @@ fun SettingsServer() {
     var found by remember { mutableStateOf<List<Discovery.Found>?>(null) }
     var typed by remember { mutableStateOf(Store.home(c)?.removePrefix("http://").orEmpty()) }
     var chosen by remember { mutableStateOf(Store.home(c)) }
+    var user by remember { mutableStateOf(Store.loginUser(c)) }
+    var password by remember { mutableStateOf(Store.loginPassword(c)) }
     var said by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     fun choose(base: String) {
         busy = true; said = "Checking $base…"
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { Lyrion.answers(base, 4_000) }
+            val k = withContext(Dispatchers.IO) { Lyrion.knock(base, 4_000) }
             busy = false
-            if (ok) { Store.setHome(c, base); chosen = base; said = "Kept. Material opens on it." }
-            else said = "Lyrion with MusicD Material didn't answer at $base. Is the plugin installed and Lyrion running?"
+            if (k != Login.Knock.NONE) { Store.setHome(c, base); chosen = base }
+            said = when (k) {
+                Login.Knock.ANSWERS -> "Kept. Material opens on it."
+                Login.Knock.LOGIN -> "Kept. Lyrion asks for its username and password: type them below."
+                Login.Knock.NONE -> "Lyrion with MusicD Material didn't answer at $base. Is the plugin installed and Lyrion running?"
+            }
+        }
+    }
+
+    fun keepLogin() {
+        if (user.isNotBlank() && !Login.okUser(user.trim())) { said = "A username can't have a colon in it."; return }
+        busy = true
+        scope.launch {
+            val k = withContext(Dispatchers.IO) { Store.setLogin(c, user, password); chosen?.let { Lyrion.knock(it, 4_000) } }
+            busy = false
+            said = when {
+                user.isBlank() -> "Forgotten. The app asks Lyrion without a password."
+                k == Login.Knock.ANSWERS -> "Kept. Lyrion took them."
+                k == Login.Knock.LOGIN -> "Lyrion didn't take that username and password. They are as Lyrion → Settings → Advanced → Security has them."
+                else -> "Kept. Lyrion didn't answer just now; they are tried when it does."
+            }
         }
     }
 
@@ -57,13 +79,17 @@ fun SettingsServer() {
         }
     }
     Card("Or its address") {
-        OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(12.dp), singleLine = true,
-            placeholder = { Text("192.168.1.10 or lyrion.local:9000") },
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Look.accent, cursorColor = Look.accent, unfocusedBorderColor = Look.hairline))
+        Field(typed, { typed = it }, "192.168.1.10 or lyrion.local:9000")
         Action("Use this address", Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
             val b = Server.base(typed)
             if (b == null) said = "That isn't an address: a name or numbers, and a port if it isn't 9000." else if (!busy) choose(b)
         }
     }
+    Card("Its password") {
+        Field(user, { user = it.take(100) }, "Username")
+        Field(password, { password = it.take(200) }, "Password", secret = true)
+        Action("Keep", Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { if (!busy) keepLogin() }
+    }
+    Note("Only when Lyrion has one (Lyrion → Settings → Advanced → Security). Kept on this phone only, and sent only to your Lyrion.")
     said?.let { Note(it) }
 }

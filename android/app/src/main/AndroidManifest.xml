@@ -12,6 +12,7 @@
 
     <!-- Lyrion speaks plain HTTP at home, and the phone's Tailscale engine on 127.0.0.1 away: both are the app's own. -->
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
