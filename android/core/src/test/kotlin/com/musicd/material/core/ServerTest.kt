@@ -23,7 +23,8 @@ class ServerTest {
         // Material takes appSettings and appQuit as written (it doesn't decode them, unlike player): encoded, its menu's
         // link would be "musicd-app%3A%2F%2Fsettings", a path on Lyrion (its 404), not the app's link.
         assertTrue(u.startsWith("http://h:9000/material/?appSettings=musicd-app://settings&appQuit=musicd-app://quit"))
-        assertTrue(u.endsWith("&nativePlayer=1&nativeColors=1&player=02%3A4d%3A01%3A02%3A03%3A04"))
+        // nativeNpShareC: the share card's Copy hands the picture to the app (NativeReceiver.npShare), the WebView can't
+        assertTrue(u.endsWith("&nativePlayer=1&nativeColors=1&nativeNpShareC=1&player=02%3A4d%3A01%3A02%3A03%3A04"))
         assertEquals(Server.Link.SETTINGS, Server.link("musicd-app://settings"))
         assertEquals(Server.Link.QUIT, Server.link("musicd-app://quit/"))
         assertEquals(Server.Link.NONE, Server.link("http://h:9000/material/"))

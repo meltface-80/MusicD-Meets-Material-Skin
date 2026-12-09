@@ -49,6 +49,18 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
+        <!-- The share card's Copy: the picture is put on the clipboard as a content link to a file in the cache
+             (Clipboard.kt); the app reading the clipboard is let read it. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/card_paths" />
+        </provider>
+
         <service
             android:name=".PhoneService"
             android:exported="false"

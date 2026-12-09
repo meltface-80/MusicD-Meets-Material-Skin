@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(getColor(R.color.bg))
-            addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors), "NativeReceiver")
+            addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors, { png, name -> Clipboard.copyCard(this@MainActivity, png, name) }), "NativeReceiver")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = intercept(request.url.toString())
                 override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) = password(handler, host)

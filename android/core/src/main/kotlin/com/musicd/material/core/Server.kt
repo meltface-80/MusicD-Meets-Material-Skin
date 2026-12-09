@@ -38,13 +38,14 @@ object Server {
 
     /**
      * Material as the app opens it: its own menu gains the app's Settings and Quit, it tells the app the player chosen
-     * (NativeReceiver.updatePlayer) and its toolbar colours (updateToolbarColors), and starts on [player] when given.
+     * (NativeReceiver.updatePlayer) and its toolbar colours (updateToolbarColors), hands the app the share card to copy
+     * (npShare), and starts on [player] when given.
      */
     fun materialUrl(base: String, player: String? = null): String {
         // The app's links as written: Material takes appSettings and appQuit raw (it decodes only some parameters, the
         // player among them), so an encoded link would be a path on Lyrion, not the app's. Neither holds & = or #.
         val raw = "appSettings=$SETTINGS_LINK&appQuit=$QUIT_LINK"
-        val q = linkedMapOf("nativePlayer" to "1", "nativeColors" to "1")
+        val q = linkedMapOf("nativePlayer" to "1", "nativeColors" to "1", "nativeNpShareC" to "1")
         if (!player.isNullOrBlank()) q["player"] = player
         return base.trimEnd('/') + "/material/?" + raw + "&" + q.entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8") }
     }

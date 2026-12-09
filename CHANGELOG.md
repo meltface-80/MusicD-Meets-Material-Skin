@@ -15,6 +15,13 @@
 - Settings → Away from home, as Mallard's: Lyrion's built-in Tailscale and this phone's, each with its state, Sign in or
   Sign out, name and address, kept up to date while open. No switch of its own: once the phone is signed in, the app
   goes away by itself whenever Lyrion doesn't answer at home.
+- The Now Playing share card, laid out as Mallard's: the cover inset with rounded corners on the cover softened as the
+  ground, Qobuz's or TIDAL's mark on the cover's top right, the release, album, artist and genres beside it in MusicD's
+  own type and greys, and the MusicD pill (the side menu's logo, drawn tight round it and large) in the bottom-right
+  corner. Drawn at 2400 wide so it stays sharp. The card is `html/js/musicd-sharecard.js` with tests of its layout.
+- The share dialog has a Copy button (and Close): no download, no theme menu. In the app the picture goes on the
+  phone's clipboard, ready to paste; in a browser on the Clipboard API where the page may use it.
+- Now Playing: no shadow under the cover; it sits flat (every layout).
 
 ## 1.1.1 (plugin 100.1.1.1, app 1.1.1) - 9 Dec 2026
 

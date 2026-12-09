@@ -227,11 +227,11 @@ body, .v-application, .v-toolbar__title, .v-list__tile__title,
   filter: saturate(2.6) blur(46px) brightness(0.42) !important;
 }
 
-/* album art: large rounded square, deep cinematic shadow */
+/* album art: large rounded square, flat (owner, 9 Dec: no shadow under the cover) */
 .np-image .np-cover, .np-full .np-image .np-cover {
   border-radius: 14px !important;
-  box-shadow: 0 28px 70px rgba(0,0,0,0.85), 0 6px 18px rgba(0,0,0,0.55) !important;
 }
+.np-image .np-cover, .np-image-landscape .np-cover, .np-image-landscape-wide .np-cover { box-shadow: none !important; }
 
 /* track title: big, tight, white */
 .np-title {
