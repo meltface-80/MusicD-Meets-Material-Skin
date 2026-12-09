@@ -41,6 +41,9 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
   and checks the Tailscale engine, then runs it; no Tailscale on the server) and signs the phone in (the same engine,
   inside the app; no VPN, no Tailscale app). When Lyrion doesn't answer at home, the app reaches it through the
   tailnet. Only your own devices get in, and only to Material and the app's routes: never Lyrion's settings pages.
+- **On the lock screen.** While the phone is a player, what it plays shows on the lock screen and in the
+  notification, with its cover; previous, play/pause, next, seeking and a headset's buttons work Lyrion's own
+  controls for the phone's player (pause silences the phone at once).
 - **A player's maximum volume**, held by Lyrion and by the phone.
 
 The server half lives in `MaterialSkin/Away/` and serves the app at `/musicd/api/`; it sits beside Mallard's plugin

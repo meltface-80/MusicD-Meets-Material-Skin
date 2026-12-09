@@ -3,6 +3,7 @@ package com.musicd.material
 import android.content.Context
 import android.net.wifi.WifiManager
 import com.musicd.material.core.Discovery
+import com.musicd.material.core.NowPlaying
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -41,6 +42,25 @@ object Lyrion {
 
     fun get(base: String, path: String, timeoutMs: Int = 15_000) = call(base, "GET", path, null, timeoutMs)
     fun post(base: String, path: String, body: JSONObject = JSONObject(), timeoutMs: Int = 15_000) = call(base, "POST", path, body, timeoutMs)
+
+    /** One of Lyrion's own commands for [playerId] (its JSON-RPC, /jsonrpc.js): the result, {} when it has none. */
+    fun rpc(base: String, playerId: String, command: List<Any>, timeoutMs: Int = 10_000): JSONObject =
+        post(base, "/jsonrpc.js", NowPlaying.request(playerId, command), timeoutMs).optJSONObject("result") ?: JSONObject()
+
+    /** A file from Lyrion (a cover), at most [max] bytes. */
+    fun bytes(base: String, path: String, max: Int = 4 shl 20, timeoutMs: Int = 10_000): ByteArray {
+        val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+        c.connectTimeout = minOf(timeoutMs, 5_000); c.readTimeout = timeoutMs
+        try {
+            if (c.responseCode != 200) throw Failed(c.responseCode, "Lyrion answered ${c.responseCode}")
+            c.inputStream.use { i ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16_384)
+                while (true) { val n = i.read(buf); if (n < 0) break; out.write(buf, 0, n); if (out.size() > max) throw Failed(413, "too big") }
+                return out.toByteArray()
+            }
+        } finally { c.disconnect() }
+    }
 
     /** Whether Lyrion with this plugin answers at [base] within [timeoutMs]. */
     fun answers(base: String, timeoutMs: Int = 2_500): Boolean = runCatching { get(base, "/musicd/api/ping", timeoutMs).optBoolean("ok") }.getOrDefault(false)

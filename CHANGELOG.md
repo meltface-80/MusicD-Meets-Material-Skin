@@ -17,6 +17,10 @@
   for Lyrion and for the phone, This phone as a player with its name, away quality and maximum volume); the phone's
   own player (ExoPlayer, following Lyrion's commands from the plugin, reporting back); the phone's Tailscale engine.
   CI builds the debug APK with the engine.
+- The phone's player on the lock screen and in its notification (`PhoneSession`): title, artist, album and cover
+  from Lyrion's `status`, read when the relay hears of a change and every 15 seconds while it plays; previous,
+  play/pause, next, seek and headset buttons are Lyrion's commands for the phone's player, pause also silencing the
+  phone at once. Lyrion is asked one thing at a time, in order, so a reading never straddles a command.
 - Tried in a real Lyrion (9.x, from source): a phone said hello, played two tracks bit-perfect and as Opus, was paused,
   resumed, capped and said goodbye; Lyrion joined a local engine; the tailnet door turned away unmarked callers.
   Log and answer text is plain ASCII now (Lyrion's log doubled the encoding of arrows and dashes); `ascii.t` keeps it so.

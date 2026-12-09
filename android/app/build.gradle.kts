@@ -65,5 +65,4 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     // The phone's own player (PhoneService): each track as the plugin sends it, the file or its Ogg Opus.
     implementation("androidx.media3:media3-exoplayer:1.8.0")
-    implementation("androidx.media3:media3-session:1.8.0")
 }

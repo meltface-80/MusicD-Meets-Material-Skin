@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher's note, alone and white, for the status bar (Android draws it in one colour). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M46,34 L74,28 L74,66 A8,7 0 1,1 70,60 L70,40 L50,44 L50,72 A8,7 0 1,1 46,66 Z" />
+    </group>
+</vector>

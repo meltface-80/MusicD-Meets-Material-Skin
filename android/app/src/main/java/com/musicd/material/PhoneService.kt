@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
  * THIS PHONE AS ONE OF LYRION'S PLAYERS, kept running while it is one (Settings → This phone): the phone says hello to
  * the plugin (its player started under the id PhoneId names), and PhoneRelay plays what Lyrion sends it. Track addresses
  * are relative and sent where Lyrion is NOW (Reach: home, or away through the phone's Tailscale) as each is opened.
+ * Its notification and the lock screen are PhoneSession's: what plays, with Lyrion's buttons for this player.
  * NO RACES: hello and bye run one at a time on one thread, in the order asked; a relay belongs to one hello (a newer
  * start stops the old relay first); every player call is on the main thread.
  */
@@ -39,12 +40,14 @@ class PhoneService : Service() {
     private val work = Executors.newSingleThreadExecutor()
     private var player: ExoPlayer? = null
     private var relay: PhoneRelay? = null
+    private var session: PhoneSession? = null
     @Volatile private var playerId: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         foreground()
+        if (intent?.action == ACTION_BUTTON) { intent.getStringExtra(EXTRA_BUTTON)?.let { session?.button(it) }; return START_STICKY }
         if (intent?.action == ACTION_RESTART) { relay?.stop(); relay = null }
         if (relay == null) work.execute { hello() }
         return START_STICKY
@@ -68,9 +71,11 @@ class PhoneService : Service() {
         relay?.stop()
         val p = ensurePlayer()
         p.stop(); p.clearMediaItems()
+        session?.release()
+        val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() }).also { session = it; it.start() }
         val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
         relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
-            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }).also { it.start() }
+            onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed).also { it.start() }
     }
 
     /** Lyrion let the player go (it restarted): hello again, on the relay's own thread. */
@@ -101,14 +106,16 @@ class PhoneService : Service() {
     private fun foreground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "This phone as a player", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(Store.phoneName(this))
-            .setContentText("A player of Lyrion's: choose it in Material").setContentIntent(open).setOngoing(true).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(1, n)
+        // What plays, as the session last drew it; before it has, the phone's name.
+        val n = session?.drawn ?: Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(Store.phoneName(this))
+            .setContentText("A player of Lyrion's: choose it in Material").setColor(getColor(R.color.accent)).setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(NOTIFICATION, n)
     }
 
     override fun onDestroy() {
         relay?.stop(); relay = null
+        session?.release(); session = null
         player?.release(); player = null
         val id = playerId
         val base = Reach.base
@@ -120,6 +127,9 @@ class PhoneService : Service() {
 
     companion object {
         private const val CHANNEL = "phone"
+        private const val NOTIFICATION = 1
+        const val ACTION_BUTTON = "button"
+        const val EXTRA_BUTTON = "which"
         private const val ACTION_RESTART = "restart"
         fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, PhoneService::class.java)) } }
         fun restart(c: Context) { runCatching { c.startForegroundService(Intent(c, PhoneService::class.java).setAction(ACTION_RESTART)) } }

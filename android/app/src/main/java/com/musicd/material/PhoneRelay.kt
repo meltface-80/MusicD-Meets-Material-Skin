@@ -32,6 +32,8 @@ internal class PhoneRelay(
     /** Hello again (Lyrion let this phone's player go): true when it is back. Blocking. */
     private val rehello: () -> Boolean,
     private val onSay: (String) -> Unit,
+    /** What plays changed (a track, a pause, a stop): the lock screen reads Lyrion again. Called on the main thread. */
+    private val changed: () -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val reports = Executors.newSingleThreadExecutor()
@@ -43,7 +45,7 @@ internal class PhoneRelay(
     private val forms = HashMap<Int, String>()
 
     private val listener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { gain(); if (player.isPlaying) startedNow() }
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { gain(); if (player.isPlaying) startedNow(); changed() }
         override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) startedNow(); pos() }
         override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) report("drained", seq(), 0, false) }
         override fun onPlayerError(error: PlaybackException) {
@@ -129,6 +131,7 @@ internal class PhoneRelay(
     /** One command, on the main thread. */
     private fun act(c: RelayCommand) {
         if (!running) return
+        if (c.cmd == "stop" || c.cmd == "pause" || c.cmd == "resume" || (c.cmd == "add" && c.fresh)) changed()
         when (c.cmd) {
             "add" -> {
                 val f = form()
