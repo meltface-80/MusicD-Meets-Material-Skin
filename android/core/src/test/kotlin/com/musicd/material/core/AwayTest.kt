@@ -15,12 +15,15 @@ class AwayTest {
     }
 
     @Test fun theWay() {
-        assertEquals(Away.Way.HOME, Away.way(true, true, true, "100.64.1.2:3390"))
-        assertEquals(Away.Way.AWAY, Away.way(false, true, true, "100.64.1.2:3390"))
-        assertEquals(Away.Way.NONE, Away.way(false, false, true, "100.64.1.2:3390"))
-        assertEquals(Away.Way.NONE, Away.way(false, true, false, "100.64.1.2:3390"))
-        assertEquals(Away.Way.NONE, Away.way(false, true, true, null))
-        assertTrue(Away.why(true, true, false, null).contains("Sign this phone in"))
+        assertEquals(Away.Way.HOME, Away.way(true, true, "100.64.1.2:3390"))
+        assertEquals(Away.Way.HOME, Away.way(true, false, null))
+        // Signed in is saying yes (Mallard's): away whenever home doesn't answer and Lyrion's tailnet address is known.
+        assertEquals(Away.Way.AWAY, Away.way(false, true, "100.64.1.2:3390"))
+        assertEquals(Away.Way.NONE, Away.way(false, false, "100.64.1.2:3390"))
+        assertEquals(Away.Way.NONE, Away.way(false, true, null))
+        assertTrue(Away.why(true, false, null).contains("sign this phone in"))
+        assertTrue(Away.why(false, false, null).contains("64-bit"))
+        assertTrue(Away.why(true, true, null).contains("hasn't joined your tailnet"))
     }
 
     @Test fun restarts() {

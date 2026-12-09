@@ -27,21 +27,21 @@ object Away {
     enum class Way { HOME, AWAY, NONE }
 
     /**
-     * Which way to Lyrion: home when its own address answers; else away when away is on, the phone is signed in and
-     * Lyrion's tailnet address is known; else none (the app says why).
+     * Which way to Lyrion: home when its own address answers; else away when the phone is signed in to Tailscale and
+     * Lyrion's tailnet address is known (Mallard's: no switch of its own, signing the phone in is saying yes); else none
+     * (the app says why).
      */
-    fun way(homeAnswers: Boolean, awayOn: Boolean, signedIn: Boolean, target: String?): Way = when {
+    fun way(homeAnswers: Boolean, signedIn: Boolean, target: String?): Way = when {
         homeAnswers -> Way.HOME
-        awayOn && signedIn && target != null -> Way.AWAY
+        signedIn && target != null -> Way.AWAY
         else -> Way.NONE
     }
 
     /** What the app says when there is no way, by what is missing. */
-    fun why(awayOn: Boolean, installed: Boolean, signedIn: Boolean, target: String?): String = when {
-        !awayOn -> "Lyrion isn't answering at home. Turn on Away from home in Settings to reach it over Tailscale."
-        !installed -> "Away from home needs a 64-bit phone: this one can't run the Tailscale engine."
-        !signedIn -> "Sign this phone in to Tailscale: Settings → Away from home."
-        target == null -> "Lyrion hasn't joined your tailnet yet: switch on Away from home for Lyrion in Settings while at home."
+    fun why(installed: Boolean, signedIn: Boolean, target: String?): String = when {
+        !installed -> "Lyrion isn't answering at home. Away from home needs a 64-bit phone: this one can't run the Tailscale engine."
+        !signedIn -> "Lyrion isn't answering at home. To reach it from anywhere, sign this phone in to Tailscale: Settings → Away from home."
+        target == null -> "Lyrion isn't answering at home, and it hasn't joined your tailnet yet: switch on its Tailscale in Settings → Away from home while at home."
         else -> "Lyrion can't be reached over Tailscale right now."
     }
 

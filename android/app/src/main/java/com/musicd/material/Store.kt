@@ -34,10 +34,6 @@ object Store {
     fun tailnet(c: Context): String? = p(c).getString("tailnet", null)
     fun setTailnet(c: Context, a: String?) = p(c).edit().putString("tailnet", a).apply()
 
-    /** Away from home: reach Lyrion over Tailscale when home doesn't answer. */
-    fun awayOn(c: Context) = p(c).getBoolean("away_on", false)
-    fun setAwayOn(c: Context, on: Boolean) = p(c).edit().putBoolean("away_on", on).apply()
-
     /** How tracks come away from home: one of PhoneStream.QUALITIES. */
     fun quality(c: Context): String = PhoneStream.quality(p(c).getString("quality", null))
     fun setQuality(c: Context, q: String) = p(c).edit().putString("quality", PhoneStream.quality(q)).apply()

@@ -107,6 +107,12 @@ internal class PhoneRelay(
         reports.shutdown()
     }
 
+    /**
+     * The way to Lyrion changed (Reach: the phone's network moved): the event channel, perhaps on a network that has
+     * gone, is dropped so it opens again at once the new way (closed off the main thread: closing a socket can wait).
+     */
+    fun moved() { conn?.let { c -> Thread({ runCatching { c.disconnect() } }, "relay-moved").start() } }
+
     /** The playing item's own number (negative: one of the phone's own). */
     private fun raw(): Int = player.currentMediaItem?.mediaId?.toIntOrNull() ?: 0
     /** The number Lyrion knows it by: an own item taken up after playing on goes by Lyrion's. */

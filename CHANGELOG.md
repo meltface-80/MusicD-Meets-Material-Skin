@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Fixed
+- Material's menu → Application gave Lyrion's "404 Not Found: musicd-app://settings": the app sent its links to
+  Material percent-encoded, and Material takes them as written, so the link was a path on Lyrion. Sent as written now.
+- Leaving Wi-Fi and coming back could leave the app on a way to Lyrion that no longer worked, looking frozen: the way
+  is now looked at again whenever the phone's network changes (as Mallard does), a newer look makes a Tailscale join
+  begun on the network just left give up, and the phone's player moves to the new way at once.
+
+### Changed
+- Settings → Lyrion: the Lyrion found on the network is picked already, and OK keeps it and goes back to Settings
+  (as does Use this address once Lyrion answers). Tapping a found Lyrion picks it; nothing is kept just by being shown.
+- Settings → Away from home, as Mallard's: Lyrion's built-in Tailscale and this phone's, each with its state, Sign in or
+  Sign out, name and address, kept up to date while open. No switch of its own: once the phone is signed in, the app
+  goes away by itself whenever Lyrion doesn't answer at home.
+
 ## 1.1.1 (plugin 100.1.1.1, app 1.1.1) - 9 Dec 2026
 
 ### What's new

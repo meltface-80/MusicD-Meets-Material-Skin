@@ -54,8 +54,18 @@ class PhoneService : Service() {
     /** The sink, once the player is built: whether the DAC is what plays. */
     @Volatile private var usbSink: UsbAudioSink? = null
     private val onUsb: () -> Unit = { main.post { usbChanged() } }
+    private var reachedVia: String? = null   // the main thread's own: the way the relay was last told of
+    /** The way to Lyrion changed (the network moved): the relay goes the new way at once; no relay yet, hello now. */
+    private val onReach: (Reach.Result) -> Unit = { r -> main.post { reached(r) } }
 
-    override fun onCreate() { super.onCreate(); UsbDac.listen(onUsb) }
+    private fun reached(r: Reach.Result) {
+        if (r.base == reachedVia) return
+        reachedVia = r.base
+        val rl = relay
+        if (rl != null) rl.moved() else if (r.base != null) work.execute { hello() }   // a hello already due: begin() keeps one relay
+    }
+
+    override fun onCreate() { super.onCreate(); UsbDac.listen(onUsb); Reach.listen(onReach) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -167,6 +177,7 @@ class PhoneService : Service() {
 
     override fun onDestroy() {
         UsbDac.unlisten(onUsb)
+        Reach.unlisten(onReach)
         relay?.stop(); relay = null
         session?.release(); session = null
         ahead?.stop(); ahead = null

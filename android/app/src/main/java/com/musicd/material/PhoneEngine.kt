@@ -98,30 +98,34 @@ internal object PhoneEngine {
      * Away: joined, forwarding 127.0.0.1:[Away.PORT] to [target], and Lyrion answering through it. Seconds when all is
      * well. An engine that was running and can't reach Lyrion is started afresh, at most every three minutes.
      */
-    fun connect(c: Context, target: String): Boolean = runCatching {
+    fun connect(c: Context, target: String, stale: () -> Boolean = { false }): Boolean = runCatching {
         if (!signedIn(c)) return false
         val wasAlive = alive()
-        if (join(c, target) && probe()) return true
-        if (!wasAlive || !Away.mayRestart(SystemClock.elapsedRealtime(), freshAt)) return false
+        if (join(c, target, stale) && probe(stale)) return true
+        if (stale() || !wasAlive || !Away.mayRestart(SystemClock.elapsedRealtime(), freshAt)) return false
         freshAt = SystemClock.elapsedRealtime()
         stop()
-        join(c, target) && probe()
+        join(c, target, stale) && probe(stale)
     }.getOrDefault(false)
 
-    private fun probe(): Boolean {
+    /** Lyrion answering through the forward; tried three times, unless a newer look makes this one [stale]. */
+    private fun probe(stale: () -> Boolean): Boolean {
         for (i in 0 until 3) {
+            if (stale()) return false
             if (json("GET", "/probe", timeoutMs = 10_000).optBoolean("ok")) return true
             json("POST", "/rebind", timeoutMs = 12_000)
         }
         return false
     }
 
-    private fun join(c: Context, target: String): Boolean {
+    private fun join(c: Context, target: String, stale: () -> Boolean): Boolean {
         if (forwardingTo == target && alive()) return true
         ensureRunning(c)
+        if (stale()) return false
         json("POST", "/start", JSONObject().put("Hostname", Away.HOSTNAME).toString(), 30_000)
         var running = false
         for (i in 0 until 40) {
+            if (stale()) return false
             when (json("GET", "/status", timeoutMs = 4000).optString("state")) {
                 "Running" -> { running = true; Store.setEngineJoined(c, true) }
                 "NeedsLogin", "NeedsMachineAuth" -> { Store.setEngineJoined(c, false); return false }

@@ -21,11 +21,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.musicd.material.core.Login
 import com.musicd.material.core.Server
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Material in the app's own window. The way to Lyrion (Reach: home, or away over Tailscale) is decided off the main
- * thread each time the app comes forward; Material is loaded again only when that way changed. Material's menu gains
+ * thread each time the app comes forward and whenever the phone's network changes (Reach.look); Material is loaded
+ * again only when that way changed. Decisions arrive in the order they were made, so the newest always wins. Material's menu gains
  * the app's Settings and Quit (its appSettings and appQuit links, caught here, never loaded); a page that isn't
  * Lyrion's opens in the browser. While there is no way, the app says why (Overlay), in the skin's look.
  */
@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var bottomBar: View
     private val loadedFor = mutableStateOf<String?>(null)
     private val state = mutableStateOf<Overlay.State>(Overlay.State.Finding)
-    private val generation = AtomicInteger()   // a decision overtaken by a newer one is dropped
+    private val decided: (Reach.Result) -> Unit = { r -> runOnUiThread { if (!isDestroyed) apply(r) } }
     private var loginTried = false             // the kept password was given for this page (main thread's own)
     private var loginRefused = false           // ...and Lyrion asked again: it didn't take it
 
@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
             insets
         }
         setContentView(root)
+        Reach.listen(decided)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
@@ -86,22 +87,20 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
 
-    /** The way decided afresh, off the main thread; Material (re)loaded when it changed. */
+    /** The way decided afresh, off the main thread (Reach.look); [apply] takes the answer. */
     private fun refresh() {
-        val mine = generation.incrementAndGet()
         if (loadedFor.value == null) { state.value = Overlay.State.Finding; cover.visibility = View.VISIBLE }
-        Thread({
-            val r = Reach.resolve(this)
-            runOnUiThread {
-                if (mine != generation.get() || isDestroyed) return@runOnUiThread
-                val base = r.base
-                if (base == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE; return@runOnUiThread }
-                state.value = Overlay.State.Ready(r.way)
-                cover.visibility = View.GONE   // Material's own, every touch
-                if (loadedFor.value != base) { loadedFor.value = base; loginTried = false; loginRefused = false; web.loadUrl(Server.materialUrl(base)) }
-                if (Store.phoneOn(this)) PhoneService.start(this)
-            }
-        }, "reach").start()
+        Reach.look(this)
+    }
+
+    /** A decision: Material (re)loaded when the way changed, or why there is none. Main thread. */
+    private fun apply(r: Reach.Result) {
+        val base = r.base
+        if (base == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE; return }
+        state.value = Overlay.State.Ready(r.way)
+        cover.visibility = View.GONE   // Material's own, every touch
+        if (loadedFor.value != base) { loadedFor.value = base; loginTried = false; loginRefused = false; web.loadUrl(Server.materialUrl(base)) }
+        if (Store.phoneOn(this)) PhoneService.start(this)
     }
 
     /**
@@ -146,6 +145,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        Reach.unlisten(decided)
         web.destroy()
         super.onDestroy()
     }

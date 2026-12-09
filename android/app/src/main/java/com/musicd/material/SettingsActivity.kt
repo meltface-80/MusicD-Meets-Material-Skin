@@ -49,7 +49,7 @@ private fun Pages(close: () -> Unit) {
             modifier = Modifier.padding(start = 12.dp, top = 8.dp).clickable(onClick = back).padding(8.dp))
         when (page) {
             Page.INDEX -> Index { page = it }
-            Page.SERVER -> SettingsServer()
+            Page.SERVER -> SettingsServer(done = { page = Page.INDEX })
             Page.AWAY -> SettingsAway()
             Page.PHONE -> SettingsPhone()
             Page.ABOUT -> About()
@@ -65,7 +65,7 @@ private fun Index(open: (Page) -> Unit) {
     Card {
         Item("Lyrion", Store.home(c) ?: "Not chosen yet") { open(Page.SERVER) }
         Rule()
-        Item("Away from home", if (Store.awayOn(c)) "On: over Tailscale when home doesn't answer" else "Off") { open(Page.AWAY) }
+        Item("Away from home", if (PhoneEngine.signedIn(c)) "On: over Tailscale when home doesn't answer" else "Not set up") { open(Page.AWAY) }
         Rule()
         Item("This phone", if (Store.phoneOn(c)) "A player of Lyrion's: ${Store.phoneName(c)}" else "Not a player") { open(Page.PHONE) }
     }
