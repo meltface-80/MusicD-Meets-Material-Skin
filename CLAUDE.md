@@ -67,3 +67,10 @@ reads, `sleep`, or big loops over the library inside a request.
   (from a job that was superseded) is dropped by comparing its job id.
   Timers that can overlap are killed (`Slim::Utils::Timers::killTimers`)
   before they are set again.
+
+## 6. Phone only (owner, 9 Dec)
+
+- The Android app is for phones, and the web page is the phone layout on every screen: Material's desktop layout is
+  switched off (`setLayout` in `material.min.js` always picks mobile; the "Application layout" setting is hidden).
+- Every UI change is made for the app and the phone web page only. No tablet, desktop or large-screen work until the
+  owner asks for another screen size.

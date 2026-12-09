@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.2 (plugin 100.1.1.2, app 1.1.2) - 9 Dec 2026
+
 ### Fixed
 - Material's menu → Application gave Lyrion's "404 Not Found: musicd-app://settings": the app sent its links to
   Material percent-encoded, and Material takes them as written, so the link was a path on Lyrion. Sent as written now.
@@ -22,6 +24,8 @@
 - The share dialog has a Copy button (and Close): no download, no theme menu. In the app the picture goes on the
   phone's clipboard, ready to paste; in a browser on the Clipboard API where the page may use it.
 - Now Playing: no shadow under the cover; it sits flat (every layout).
+- Phone only: the web page always uses Material's phone layout, whatever the screen's size (the desktop layout and
+  the "Application layout" setting are gone for now); the app is for phones.
 
 ## 1.1.1 (plugin 100.1.1.1, app 1.1.1) - 9 Dec 2026
 
