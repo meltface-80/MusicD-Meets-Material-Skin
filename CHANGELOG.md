@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.1.3 (plugin 100.1.1.3; the app stays 1.1.2) - 9 Dec 2026
+
+### Fixed
+- After updating the plugin, Lyrion kept serving the first install's page, so 1.1.2's share card never loaded: the old
+  card showed, and once the app's cache was cleared the share button did nothing. Lyrion compiles its pages once and
+  reuses them while the file's date is unchanged, and every file in the zip carried the same fixed date. `build.py` now
+  dates each file from its own contents (unchanged files, same zip; a changed file, a new date), and the share dialog
+  loads the card's script itself if a page lacks it. Page changes from earlier releases (the flat cover's and the phone
+  layout's) reach Lyrion with this one too.
+
 ## 1.1.2 (plugin 100.1.1.2, app 1.1.2) - 9 Dec 2026
 
 ### Fixed

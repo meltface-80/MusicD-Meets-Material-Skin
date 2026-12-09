@@ -11,6 +11,7 @@ Commit dist/ and repo.xml together, then push to main: Lyrion checks the SHA1
 before installing, so repo.xml must always match the zip it points at.
 """
 
+import datetime
 import hashlib
 import os
 import re
@@ -37,8 +38,20 @@ MIN_TARGET = "7.9"
 MAX_TARGET = "*"
 CATEGORY = "skin"
 
-# Fixed timestamp so rebuilding unchanged sources gives an identical zip/SHA1.
-FIXED_DATE = (2020, 1, 1, 0, 0, 0)
+# Each file's date in the zip comes from its own contents: rebuilding unchanged sources gives an identical zip/SHA1,
+# and a file that changed gets a new date. Lyrion's installer sets the extracted file's date from the zip, and Lyrion's
+# templates (index.html) are compiled once and reused while the source's date EQUALS the one compiled
+# (Template::Provider::_compiled_is_current): with one fixed date for every file, a changed index.html was never
+# compiled again, and Lyrion went on serving the first install's page (1.1.2's share card, missing its script).
+STAMP_EPOCH = datetime.datetime(2020, 1, 1)
+STAMP_SPAN = 100_000_000   # two-second steps: dates from 2020 to mid 2026, never ahead of now
+
+
+def stamp(data):
+    """The zip date (local, two-second steps, as zip dates are) for a file holding [data]."""
+    steps = int.from_bytes(hashlib.sha1(data).digest()[:8], "big") % STAMP_SPAN
+    t = STAMP_EPOCH + datetime.timedelta(seconds=2 * steps)
+    return (t.year, t.month, t.day, t.hour, t.minute, t.second)
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
 
 
@@ -62,13 +75,14 @@ def build_zip(path):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for full in files:
             arc = os.path.relpath(full, ROOT).replace(os.sep, "/")
-            info = zipfile.ZipInfo(arc, FIXED_DATE)
+            with open(full, "rb") as f:
+                data = f.read()
+            info = zipfile.ZipInfo(arc, stamp(data))
             info.compress_type = zipfile.ZIP_DEFLATED
             # A program (Bin/<arch>/opusenc, mallarddsp) keeps its execute bit, as git holds it.
             mode = 0o100755 if os.stat(full).st_mode & 0o111 else 0o100644
             info.external_attr = (mode & 0xFFFF) << 16
-            with open(full, "rb") as f:
-                zf.writestr(info, f.read(), compresslevel=9)
+            zf.writestr(info, data, compresslevel=9)
     return len(files)
 
 
