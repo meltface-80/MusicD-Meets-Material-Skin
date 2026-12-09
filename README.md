@@ -38,6 +38,24 @@ Crucially, it is a **re-base onto stock Material**, keeping the original `Plugin
 
 This skin installs **as Material** — it replaces the stock Material skin rather than living alongside it.
 
+### As a plugin (recommended)
+
+1. In Lyrion, open **Settings → Manage Plugins**.
+1. At the bottom, under **Additional Repositories**, add this URL and click **Apply**:
+
+   ```
+   https://raw.githubusercontent.com/meltface-80/MusicD-Meets-Material-Skin/main/repo.xml
+   ```
+
+1. Find **MusicD meets Material** in the plugin list, tick it, and click **Apply**. Restart Lyrion when prompted.
+1. Clear your browser / app website data once (iOS PWAs aggressively cache the bootstrap page).
+
+Updates then arrive through Lyrion's plugin manager like any other plugin.
+
+> **Why the version is `100.x`:** Lyrion keeps only the highest version when two repositories list a plugin with the same name, and this skin must keep the name `MaterialSkin`. The `100.` prefix makes it outrank stock Material (6.x), so stock Material won't install or update over it. The real skin version is what follows the prefix (`100.1.0.21` = `1.0.21`).
+
+### Manually
+
 1. Download the latest `MusicD-meets-Material-vX.Y.Z.zip`.
 1. Extract it. Inside is a folder named **`MaterialSkin`** — this name must not change (the Perl namespace maps to the folder).
 1. Copy that `MaterialSkin` folder into your LMS **Plugins** directory, replacing the existing one.
@@ -48,7 +66,13 @@ This skin installs **as Material** — it replaces the stock Material skin rathe
 
 ## Updating
 
-Repeat the install steps with the newer zip, then clear website data so the new assets load.
+If you installed from the plugin repository, Lyrion picks up new versions itself. For a manual install, repeat the steps with the newer zip. Either way, clear website data afterwards so the new assets load.
+
+## Releasing (maintainers)
+
+1. Bump `<version>` in `MaterialSkin/install.xml` (keep the `100.` prefix, e.g. `100.1.0.22`).
+1. Run `python3 build.py`. It writes `dist/MusicD-meets-Material-v<version>.zip` and regenerates `repo.xml` with that zip's URL and SHA1.
+1. Commit `MaterialSkin/`, `dist/` and `repo.xml` together and push to `main`. Lyrion checks the SHA1, so `repo.xml` must always match the zip it points at.
 
 ## Versioning
 
