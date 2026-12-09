@@ -16,6 +16,7 @@ package Plugins::MaterialSkin::Away::Helper;
 #   run({ name, key, job, out, timeout, done })   [done]->(ok, why, result) once; [job] goes into the job file with
 #                                     Lyrion's @INC (inc) and [out] (where the helper writes)
 #   cancel($key), busy(), stopAll()
+#   end($proc[, $signal])             any program of ours stopped (KILL unless told) and reaped later, never waited for
 
 use strict;
 use Time::HiRes ();
@@ -96,20 +97,26 @@ sub cancel {
 
 sub stopAll { cancel($_) for keys %jobs }
 
-# A helper stopped at once (never Proc::Background's die, which sleeps between its signals on Lyrion's thread), and
-# looked at every few seconds after until it is gone, so it leaves no zombie behind.
-my @reap;
+# A program stopped at once (never Proc::Background's die, which sleeps between its signals on Lyrion's thread), and
+# looked at every few seconds after until it is gone, so it leaves no zombie behind. One asked to stop gently (TERM: the
+# Tailscale engine leaves its tailnet tidily) and still there after $GRACE seconds is killed.
+our $GRACE = 10;
+my @reap;   # [proc, when it was told]
+sub end { _kill(@_) }
 sub _kill {
-	my $proc = shift;
-	return unless $proc->alive;
-	kill 'KILL', $proc->pid;
-	push @reap, $proc;
+	my ($proc, $signal) = @_;
+	return unless $proc && $proc->alive;
+	kill $signal || 'KILL', $proc->pid;
+	push @reap, [$proc, Time::HiRes::time()];
 	Slim::Utils::Timers::killTimers(undef, \&_reap);
 	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 2, \&_reap);
 }
 sub _reap {
-	@reap = grep { $_->alive } @reap;
-	Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 2, \&_reap) if @reap;
+	my $now = Time::HiRes::time();
+	@reap = grep { $_->[0]->alive } @reap;
+	for (grep { $now - $_->[1] >= $GRACE } @reap) { kill 'KILL', $_->[0]->pid; $_->[1] = $now }
+	Slim::Utils::Timers::killTimers(undef, \&_reap);
+	Slim::Utils::Timers::setTimer(undef, $now + 2, \&_reap) if @reap;
 }
 
 1;

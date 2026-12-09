@@ -2,7 +2,7 @@
 // @ts-check
 "use strict";
 /*
- * The Perl gate: every module and helper of this repository's own (MaterialSkin/Away/) compiles, against the stand-ins
+ * The Perl gate: every module and helper of this repository's own (MaterialSkin/Away.pm, MaterialSkin/Away/) compiles, against the stand-ins
  * for Lyrion's modules in test/perl/lib, on the perl that runs the tests. Upstream Material's modules need the whole of
  * Lyrion to compile, so they are left to Lyrion; new code goes under Away/, where this gate reaches it.
  *
@@ -14,6 +14,7 @@ const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const DIRS = ["MaterialSkin/Away"];
+const FILES = ["MaterialSkin/Away.pm"];
 const LIB = path.join(ROOT, "test", "perl", "lib");
 
 /** Every .pm and .pl under [dir], sorted. @param {string} dir @returns {string[]} */
@@ -38,7 +39,7 @@ function compileErrors(file) {
 }
 
 function main() {
-  const files = DIRS.flatMap(perlFiles);
+  const files = [...FILES.filter((f) => fs.existsSync(path.join(ROOT, f))), ...DIRS.flatMap(perlFiles)];
   let bad = 0;
   for (const f of files) {
     const err = compileErrors(f);

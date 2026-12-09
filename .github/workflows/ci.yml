@@ -23,7 +23,7 @@ jobs:
           node-version: 20
       # Lyrion bundles these; the tests' perl needs them too (Digest::SHA1 has a stand-in in test/perl/lib).
       - name: Perl modules Lyrion bundles
-        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends libproc-background-perl libjson-xs-perl
+        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends libproc-background-perl libjson-xs-perl libhttp-message-perl libhttp-daemon-perl
       - run: npm run check
 
   android:

@@ -105,6 +105,20 @@ subtest "a stale job's timer leaves the key's new job alone" => sub {
 	is($got[0][2]{word}, 'live', 'with its own answer');
 };
 
+subtest 'a program asked to stop gently, and one that will not' => sub {
+	require Proc::Background;
+	local $Plugins::MaterialSkin::Away::Helper::GRACE = 0.5;
+	my $gentle = Proc::Background->new($^X, "$FindBin::Bin/helpers/slow.pl");
+	my $stubborn = Proc::Background->new($^X, "$FindBin::Bin/helpers/stubborn.pl");
+	select(undef, undef, undef, 0.3);   # its TERM handler set
+	$H->can('end')->($gentle, 'TERM');
+	$H->can('end')->($stubborn, 'TERM');
+	ok(loopUntil(sub { !$gentle->alive }, 5), 'TERM ends a program that listens');
+	ok($stubborn->alive, 'one that ignores it is still there at first');
+	ok(loopUntil(sub { !$stubborn->alive }, 8), 'and is killed once its grace is over');
+	ok(loopUntil(sub { !Slim::Utils::Timers::pending() }, 5), 'nothing left to reap: the reaping timer stops');
+};
+
 subtest 'where perl cannot run a script' => sub {
 	local $Plugins::MaterialSkin::Away::Helper::PERL = 'C:\\Lyrion\\SqueezeSvr.exe';
 	is($H->can('available')->(), 0, 'not available');

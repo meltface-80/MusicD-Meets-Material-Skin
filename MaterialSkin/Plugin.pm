@@ -288,7 +288,6 @@ sub initPlugin {
     $prefs->setChange(sub { $prefs->set($_[0], 0) unless defined $_[1]; }, 'useGrouping');
     $prefs->setChange(sub { $prefs->set($_[0], 0) unless $_[1]; }, 'setPlayerLibrary');
 
-
     if (main::WEBUI) {
         require Plugins::MaterialSkin::Settings;
         Plugins::MaterialSkin::Settings->new();
@@ -344,10 +343,12 @@ sub initPlugin {
         Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 15, \&_checkUpdates);
     }
     Slim::Control::Request::subscribe(\&_playQueueCleared, [['playlist'], ['clear']]);
+    eval { require Plugins::MaterialSkin::Away; Plugins::MaterialSkin::Away::init(); 1 } or $log->error("MusicD away from home didn't start: $@");   # MusicD: Away.pm
 }
 
 sub shutdownPlugin {
     Slim::Control::Request::unsubscribe(\&_playQueueCleared);
+    eval { Plugins::MaterialSkin::Away::shutdown() } if $INC{'Plugins/MaterialSkin/Away.pm'};
 }
 
 sub getPluginVersion {
@@ -3345,7 +3346,6 @@ sub _playlistHandler {
 
 # Small stub for Plugins::MaterialSkin::Search to use LMS methods if available
 package Plugins::MaterialSkin::Search;
-
 use Slim::Web::Pages::Search;
 
 sub advancedSearch {

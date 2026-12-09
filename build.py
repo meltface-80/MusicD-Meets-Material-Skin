@@ -64,7 +64,9 @@ def build_zip(path):
             arc = os.path.relpath(full, ROOT).replace(os.sep, "/")
             info = zipfile.ZipInfo(arc, FIXED_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = (0o100644 & 0xFFFF) << 16
+            # A program (Bin/<arch>/opusenc, mallarddsp) keeps its execute bit, as git holds it.
+            mode = 0o100755 if os.stat(full).st_mode & 0o111 else 0o100644
+            info.external_attr = (mode & 0xFFFF) << 16
             with open(full, "rb") as f:
                 zf.writestr(info, f.read(), compresslevel=9)
     return len(files)
