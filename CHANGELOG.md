@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 1.1.4 (plugin 100.1.1.4, app 1.1.3) - 9 Dec 2026
+## 1.1.4 (plugin 100.1.1.4, app 1.1.4) - 9 Dec 2026
 
 ### Fixed
 - Away from home never connected: signed in on both sides, the app still said "Lyrion can't be reached over Tailscale
