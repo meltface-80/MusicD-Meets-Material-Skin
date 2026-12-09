@@ -126,74 +126,66 @@ body, .v-application, .v-toolbar__title, .v-list__tile__title,
   letter-spacing: -0.01em !important;
 }
 
-/* ── 5. FLOATING NOW-PLAYING CARD (mini-player) ─────────────
+/* ── 5. NOW-PLAYING BAR (mini-player), docked ──────────────
    .np-bar and every child (image / playpause / details / slider)
-   are each independently position:fixed (confirmed). To float the
-   whole thing as one rounded card we inset the bar AND shift each
-   child's left/right to stay inside the new boundary.            */
+   are each independently position:fixed, so each is placed here.
+   Docked to the bottom (owner, 9 Dec): full width, flush with the
+   bottom, only its top corners rounded. Bar 70px from B (=
+   --bottom-toolbar-height + --bottom-np-pad); each child centred on
+   B + 35px. The play button is bigger (52px, icon 46px) and the words
+   stop 10px short of it, never running underneath.               */
 .np-bar {
-  left: 8px !important;
-  right: 8px !important;
+  left: 0 !important;
+  right: 0 !important;
   width: auto !important;
-  height: 70px !important;            /* taller; set directly — JS writes --mobile-npbar-height inline */
-  border-radius: 18px !important;
-  /* include --bottom-np-pad so the card shares the children's
-     baseline. In rep-nav mode --bottom-np-pad is the safe-area
-     inset (~34px); the children include it but the card didn't, so
-     the card sat low and content floated high, leaving a gap.      */
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 6px) !important;
-  background: rgba(44,44,46,0.72) !important;
+  height: 70px !important;            /* set directly — JS writes --mobile-npbar-height inline */
+  border-radius: 16px 16px 0 0 !important;
+  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad)) !important;
+  background: rgba(44,44,46,0.86) !important;
   backdrop-filter: saturate(180%) blur(20px) !important;
   -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
-  border: 0.5px solid rgba(255,255,255,0.12) !important;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.4) !important;
+  border: 0 !important;
+  border-top: 0.5px solid rgba(255,255,255,0.12) !important;
+  box-shadow: 0 -6px 24px rgba(0,0,0,0.45) !important;
   overflow: hidden !important;
 }
-/* progress stripe inset to match the card */
+/* progress stripe along the bar's foot */
 .np-bar-slider {
-  left: 8px !important;
-  right: 8px !important;
+  left: 0 !important;
+  right: 0 !important;
   width: auto !important;
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 6px) !important;
+  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad)) !important;
   height: 2px !important;
 }
-/* card insets: shift artwork (base left:2px) and play button
-   (base right:6px) in to match the 8px card inset. Applied to BOTH
-   mobile variants — the "thick" bar AND the "rep-nav" bar (the one
-   that replaces the bottom navigation; this is the variant in use). */
-.np-bar-mob-thick .np-bar-image,
-.np-bar-mob-nav .np-bar-image { left: 10px !important; }
-.np-bar-mob-thick .np-playpause,
-.np-bar-mob-nav .np-playpause { right: 14px !important; }
-
-/* Taller bar (70px): grow artwork and re-centre each
-   independently-fixed child on the new card centre. Card bottom =
-   --bottom-toolbar-height + 6px, height 70 → centre = +41px; each
-   child's `bottom` = +41 − (childHeight/2). Done for BOTH variants
-   so it works regardless of thick vs rep-nav.                      */
+/* artwork: 54px, 10px in */
 .np-bar-mob-thick .np-bar-image,
 .np-bar-mob-nav .np-bar-image {
+  left: 10px !important;
   height: 54px !important; width: 54px !important;
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 14px) !important;
+  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 8px) !important;
 }
 .np-bar-mob-thick .np-bar-image .np-cover,
 .np-bar-mob-nav .np-bar-image .np-cover { height: 52px !important; width: 52px !important; }
 
-/* play button — thick is 32px, rep-nav is 40px → centre each */
-.np-bar-mob-thick .np-playpause {
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 25px) !important;
-}
+/* play button: 52px, 12px in, its icon 46px */
+.np-bar-mob-thick .np-playpause,
 .np-bar-mob-nav .np-playpause {
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 21px) !important;
+  right: 12px !important;
+  width: 52px !important; height: 52px !important;
+  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 9px) !important;
 }
+.np-bar-mob-thick .np-playpause div i,
+.np-bar-mob-nav .np-playpause div i { font-size: 46px !important; width: 46px !important; height: 46px !important; }
 
-/* track details — both variants, cleared past the 54px art */
+/* track details: from the artwork (10 + 54 + 12) to 10px short of
+   the play button (12 + 52 + 10): 76px + 74px = 150px of the width */
 .np-bar-mob-thick .np-bar-details,
 .np-bar-mob-nav .np-bar-details {
-  left: 70px !important;
-  width: calc(100vw - 120px) !important;
+  left: 76px !important;
+  width: calc(100vw - 150px) !important;
   height: 54px !important;
-  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 14px) !important;
+  bottom: calc(var(--bottom-toolbar-height) + var(--bottom-np-pad) + 8px) !important;
+  overflow: hidden !important;
 }
 /* cover pill + text inside the card */
 .np-bar-image .np-cover { border-radius: 8px !important; box-shadow: 0 3px 12px rgba(0,0,0,0.6) !important; }

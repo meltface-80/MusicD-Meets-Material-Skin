@@ -108,11 +108,14 @@ internal object PhoneEngine {
         join(c, target, stale) && probe(stale)
     }.getOrDefault(false)
 
-    /** Lyrion answering through the forward; tried three times, unless a newer look makes this one [stale]. */
+    /**
+     * Lyrion answering through the forward, as Material will reach it (Away.reached); tried three times, the engine
+     * asked to rebind between, unless a newer look makes this one [stale].
+     */
     private fun probe(stale: () -> Boolean): Boolean {
         for (i in 0 until 3) {
             if (stale()) return false
-            if (json("GET", "/probe", timeoutMs = 10_000).optBoolean("ok")) return true
+            if (Away.reached(Lyrion.knock(Away.BASE, 10_000))) return true
             json("POST", "/rebind", timeoutMs = 12_000)
         }
         return false

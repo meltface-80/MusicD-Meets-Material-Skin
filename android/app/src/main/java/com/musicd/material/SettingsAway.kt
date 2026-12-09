@@ -53,7 +53,9 @@ private fun LyrionTailscale() {
         val base = Reach.base ?: Store.home(c) ?: run { said = "Choose your Lyrion first: Settings → Lyrion."; return null }
         return withContext(Dispatchers.IO) { runCatching { if (body == null) Lyrion.get(base, path, 8_000) else Lyrion.post(base, path, body, 60_000) } }
             .onSuccess { j -> said = null; j.text("address").takeIf { it.isNotEmpty() }?.let { Store.setTailnet(c, it) } }
-            .onFailure { if (st == null || body != null) said = "Lyrion: " + (it.message ?: "didn't answer") }
+            .onFailure {
+                if (st == null || body != null) said = if (Reach.base == null) "Lyrion can't be reached right now, at home or through Tailscale." else "Lyrion didn't answer. Try again in a moment."
+            }
             .getOrNull()
     }
     fun act(path: String, body: JSONObject, then: (JSONObject) -> Unit = {}) {
@@ -126,7 +128,7 @@ private fun PhoneTailscale() {
         if (s != null && s.signedIn) {
             s.dnsName?.let { Rule(); Item("Name", it) }
             s.address?.let { Rule(); Item("Address", it) }
-            Rule(); Item("Now", if (Reach.away) "Away, through Tailscale" else "At home")
+            Rule(); Item("Now", Away.now(Reach.current.way))
             Action("Sign out", Modifier.fillMaxWidth().padding(12.dp)) { if (!busy) act({ PhoneEngine.logout(it) }) }
         } else if (s != null) {
             Action("Sign in", Modifier.fillMaxWidth().padding(12.dp)) {

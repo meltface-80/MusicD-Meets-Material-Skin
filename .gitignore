@@ -10,3 +10,4 @@ android/app/.cxx/
 *.jks
 *.keystore
 *.jks.base64*
+__pycache__/

@@ -60,6 +60,8 @@ Every update must be signed with the same key: Android won't install one signed 
 
 Only when the owner asks, the version goes on GitHub's Releases page too: the tag `v<version>` on `main`'s release
 commit, with the signed `MusicD-Material-<version>.apk` and the plugin's zip attached. Nothing makes one by itself.
+The app's Settings → App update reads these releases (any published, non-pre-release one) for the newest APK named
+exactly `MusicD-Material-x.y.z.apk`, and checks the download against the SHA-256 GitHub gives for it.
 
 ## Versioning
 

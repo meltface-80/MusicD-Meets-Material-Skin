@@ -67,3 +67,21 @@ test("a long title shrinks before it is cut, and the words never run into the pi
     assert.ok(l.cardH >= C.MIN_H && l.cardH <= C.MAX_H);
   }
 });
+
+test("Copy over plain http says no, and never copies the card as HTML", async () => {
+  const copied = [];
+  global.window = {};
+  global.navigator = {};
+  global.document = { execCommand: (c) => { copied.push(c); return true; } };
+  try {
+    await assert.rejects(C.copy("data:image/png;base64,AA", "MusicD.png", {}));
+    assert.deepStrictEqual(copied, []);
+    const sent = [];
+    global.window = { NativeReceiver: { npShare: (png, name, how) => sent.push([name, how]) } };
+    global.NativeReceiver = global.window.NativeReceiver;
+    await C.copy("data:image/png;base64,AA", "MusicD.png", { nativeNpShareC: 1 });
+    assert.deepStrictEqual(sent, [["MusicD.png", "C"]]);
+  } finally {
+    delete global.window; delete global.navigator; delete global.document; delete global.NativeReceiver;
+  }
+});

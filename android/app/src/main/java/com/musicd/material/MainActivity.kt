@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(getColor(R.color.bg))
             addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors, { png, name -> Clipboard.copyCard(this@MainActivity, png, name) }), "NativeReceiver")
+            webChromeClient = PageLog.client()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = intercept(request.url.toString())
                 override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) = password(handler, host)
@@ -84,7 +85,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppUpdate.resumed(this)
         refresh()
+    }
+
+    override fun onPause() {
+        AppUpdate.paused()
+        super.onPause()
     }
 
     /** The way decided afresh, off the main thread (Reach.look); [apply] takes the answer. */

@@ -40,4 +40,20 @@ class AwayTest {
         assertNull(s.authUrl)
         assertEquals("Not signed in yet", EngineState.parse(JSONObject("""{"state":"NeedsLogin","auth_url":"https://login.tailscale.com/a/x"}""")).words)
     }
+
+    @Test fun reachedThroughTheForward() {
+        // the knock on /musicd/api/ping through the forward: an answer, or Lyrion asking for its password, is Lyrion
+        assertTrue(Away.reached(Login.knock(200, true)))
+        assertTrue(Away.reached(Login.knock(401, false)))
+        // a refusal (the gate's 403, as Mallard's /api/ping always got), no answer, or not the plugin: not reached
+        assertFalse(Away.reached(Login.knock(403, false)))
+        assertFalse(Away.reached(Login.knock(null, false)))
+        assertFalse(Away.reached(Login.knock(200, false)))
+    }
+
+    @Test fun nowSaysWhichWay() {
+        assertEquals("At home", Away.now(Away.Way.HOME))
+        assertEquals("Away, through Tailscale", Away.now(Away.Way.AWAY))
+        assertEquals("Not connected to Lyrion", Away.now(Away.Way.NONE))
+    }
 }

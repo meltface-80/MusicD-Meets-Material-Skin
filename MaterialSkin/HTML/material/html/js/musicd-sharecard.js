@@ -291,8 +291,8 @@ var MusicDCard = (function () {
 
   /**
    * The card (a PNG data URL) put on the clipboard. In the app, the app does it (NativeReceiver.npShare with "C", turned
-   * on by nativeNpShareC=1); in a browser, the Clipboard API where the page may use it (https), else the copy command on
-   * the picture. Resolves when it is copied, rejects when nothing could copy it.
+   * on by nativeNpShareC=1); in a browser, the Clipboard API where the page may use it (https only). Resolves when it is
+   * copied, rejects when nothing could copy it.
    */
   function copy(dataUrl, name, query) {
     if (query && 1 == query.nativeNpShareC && window.NativeReceiver && NativeReceiver.npShare) {
@@ -303,23 +303,9 @@ var MusicDCard = (function () {
       var blob = fetch(dataUrl).then(function (r) { return r.blob(); });
       return navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     }
-    return new Promise(function (resolve, reject) {
-      var box = document.createElement("div"), img = new Image();
-      box.contentEditable = "true";
-      box.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
-      img.src = dataUrl;
-      box.appendChild(img);
-      document.body.appendChild(box);
-      var range = document.createRange(), sel = window.getSelection();
-      range.selectNode(img);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-      sel.removeAllRanges();
-      box.remove();
-      if (ok) resolve(); else reject(new Error("copy refused"));
-    });
+    // Over plain http (Lyrion's own port) a page may not put a picture on the clipboard. The copy command would only
+    // copy the picture as HTML (a file.html, or an "OBJ" clip), so say no and let the dialog ask for a long-press.
+    return Promise.reject(new Error("the clipboard takes pictures only over https"));
   }
 
   return {

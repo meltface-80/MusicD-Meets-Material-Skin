@@ -14,12 +14,14 @@ my $L = 'Plugins::MaterialSkin::Away::Listener';
 my $ok = sub { $L->can('allowed')->(shift) };
 
 ok($ok->($_), "let in: $_") for qw(/material/ /material /material/html/js/main.min.js /material/svg/play /material/customcss/user
-	/musicd/api/phone/hello /musicd/api/tailscale /jsonrpc.js /cometd /cometd/connect /music/1234/cover_300x300_f /music/current/cover.jpg
+	/musicd/api/ping /musicd/api/phone/hello /musicd/api/tailscale /jsonrpc.js /cometd /cometd/connect /music/1234/cover_300x300_f /music/current/cover.jpg
 	/html/images/radio.png /plugins/Qobuz/html/images/icon.png /imageproxy/https%3A%2F%2Fexample.com%2Fa.jpg/image.jpg);
 ok(!$ok->($_), "refused: $_") for qw(/ /settings/index.html /settings/server/basic.html /Default/ /EN/html/docs/cli-api.html
 	/music/1234/download /music/1234/download.flac /plugins/Qobuz/settings/basic.html /plugins/Qobuz/html/images/../../settings.html
 	/material/../settings/index.html /material//x /material/%2e%2e/settings /material/a%2Fb /stream.mp3 /status.html /anyurl?p0=x
-	/jsonrpc.jsx /cometdx /mallard/api/status /api/status relative/path), '';
+	/jsonrpc.jsx /cometdx /mallard/api/status /api/status /api/ping /api/health relative/path), '';
+# The app's away probe knocks on /musicd/api/ping through the tunnel (core Away.reached): the engine's own /probe asks
+# /api/ping or /api/health, Mallard's server's, which this gate refuses, so it can't be the app's test of the way.
 
 ok($L->can('tailnetRange')->($_), "tailnet: $_") for qw(100.64.0.1 100.127.255.254 ::ffff:100.100.1.2 fd7a:115c:a1e0::1);
 ok(!$L->can('tailnetRange')->($_), "not the tailnet: $_") for qw(100.63.0.1 100.128.0.1 192.168.1.2 127.0.0.1 fd7a:115c:a1e1::1);

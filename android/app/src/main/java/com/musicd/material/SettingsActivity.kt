@@ -35,6 +35,9 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { Look.Theme { Pages(::finish) } }
     }
+
+    override fun onResume() { super.onResume(); AppUpdate.resumed(this) }
+    override fun onPause() { AppUpdate.paused(); super.onPause() }
 }
 
 private enum class Page { INDEX, SERVER, AWAY, PHONE, ABOUT }
@@ -69,6 +72,8 @@ private fun Index(open: (Page) -> Unit) {
         Rule()
         Item("This phone", if (Store.phoneOn(c)) "A player of Lyrion's: ${Store.phoneName(c)}" else "Not a player") { open(Page.PHONE) }
     }
+    val activity = c as? android.app.Activity
+    Card("App update") { Item("Update the app", AppUpdate.said.value) { activity?.let { AppUpdate.check(it) } } }
     Card { Item("About") { open(Page.ABOUT) } }
 }
 
@@ -83,4 +88,8 @@ private fun About() {
         Item("Away from home", "Mallard's: the phone as a Lyrion player, over your own tailnet")
     }
     Note("The Tailscale engine is Mallard's musicdnet; Tailscale is a trademark of Tailscale Inc.")
+    Card("Page errors") {
+        if (PageLog.errors.isEmpty()) Item("None since the app started")
+        PageLog.errors.asReversed().forEachIndexed { i, e -> if (i > 0) Rule(); Item(e) }
+    }
 }

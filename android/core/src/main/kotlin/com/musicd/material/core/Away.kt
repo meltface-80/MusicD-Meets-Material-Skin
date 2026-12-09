@@ -46,6 +46,20 @@ object Away {
     }
 
     fun mayRestart(now: Long, last: Long): Boolean = last == 0L || now - last >= RESTART_MS
+
+    /**
+     * Lyrion reached through the forward: the knock on /musicd/api/ping through 127.0.0.1:[PORT] found it answering, or
+     * asking for its password (Material's page then asks the person). Not the engine's own /probe: that asks Mallard's
+     * server's /api/ping, which Lyrion's gate (Listener.pm's paths) rightly refuses, so it always said no.
+     */
+    fun reached(knock: Login.Knock): Boolean = knock != Login.Knock.NONE
+
+    /** What Settings → Away from home says the app is using now. */
+    fun now(way: Way): String = when (way) {
+        Way.HOME -> "At home"
+        Way.AWAY -> "Away, through Tailscale"
+        Way.NONE -> "Not connected to Lyrion"
+    }
 }
 
 /** A Tailscale engine's status (the phone's or Lyrion's): [state] Tailscale's own, [authUrl] while a sign-in waits. */

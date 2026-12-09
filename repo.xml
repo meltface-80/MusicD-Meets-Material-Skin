@@ -5,15 +5,15 @@
     <title lang="EN">MusicD meets Material</title>
   </details>
   <plugins>
-    <plugin name="MaterialSkin" version="100.1.1.3" minTarget="7.9" maxTarget="*">
+    <plugin name="MaterialSkin" version="100.1.1.4" minTarget="7.9" maxTarget="*">
       <title lang="EN">MusicD meets Material</title>
       <desc lang="EN">A dark, editorial reskin of the Material skin: brass on near-black, Fraunces + Manrope type, reworked Now Playing. Installs as Material (replaces the stock Material skin) - disable or uninstall stock Material first.</desc>
       <creator>Musicd Duck</creator>
       <category>skin</category>
       <icon>https://raw.githubusercontent.com/meltface-80/MusicD-Meets-Material-Skin/main/MaterialSkin/HTML/material/html/images/icon-80.png</icon>
       <link>https://github.com/meltface-80/MusicD-Meets-Material-Skin</link>
-      <url>https://raw.githubusercontent.com/meltface-80/MusicD-Meets-Material-Skin/main/dist/MusicD-meets-Material-v100.1.1.3.zip</url>
-      <sha>ad009bcea79525610c171247aa3e56cee06dce4e</sha>
+      <url>https://raw.githubusercontent.com/meltface-80/MusicD-Meets-Material-Skin/main/dist/MusicD-meets-Material-v100.1.1.4.zip</url>
+      <sha>05d7c9a885882ba0632c113fbe30458dcd7c40ad</sha>
     </plugin>
   </plugins>
 </extensions>
