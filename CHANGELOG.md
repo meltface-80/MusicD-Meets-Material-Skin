@@ -17,5 +17,8 @@
   for Lyrion and for the phone, This phone as a player with its name, away quality and maximum volume); the phone's
   own player (ExoPlayer, following Lyrion's commands from the plugin, reporting back); the phone's Tailscale engine.
   CI builds the debug APK with the engine.
+- Tried in a real Lyrion (9.x, from source): a phone said hello, played two tracks bit-perfect and as Opus, was paused,
+  resumed, capped and said goodbye; Lyrion joined a local engine; the tailnet door turned away unmarked callers.
+  Log and answer text is plain ASCII now (Lyrion's log doubled the encoding of arrows and dashes); `ascii.t` keeps it so.
 - The plugin carries Mallard's `opusenc` and `mallarddsp` builds (`MaterialSkin/Bin/`, held to their sha256
   manifest); `build.py` keeps their execute bit in the zip.

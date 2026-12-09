@@ -50,7 +50,7 @@ sub _write {
 sub _stat {
 	my ($self, $event, $serverTs) = @_;
 	my $c = $self->{current};
-	$self->_note("→ Lyrion $event" . ($c ? sprintf(' (#%d at %d ms)', $c->{seq}, $self->_elapsed) : '')) if $event ne 'STMt';
+	$self->_note("-> Lyrion $event" . ($c ? sprintf(' (#%d at %d ms)', $c->{seq}, $self->_elapsed) : '')) if $event ne 'STMt';
 	$self->_write($SP->can('stat')->({ event => $event, jiffies => $self->_jiffies, serverTs => $serverTs || 0, bytes => $self->{bytes},
 		elapsedMs => $c ? $self->_elapsed : 0, streamSize => 2 << 20, streamFull => $c && !$c->{done} ? 1 << 20 : 0,
 		outSize => 1 << 20, outFull => $self->{pos}{playing} ? 1 << 19 : 0 }));
@@ -200,7 +200,7 @@ sub _stream {
 		my ($id, $startMs, $ready) = @_;
 		$it->{tid} = $id;   # which track it is, for its signal path on Now playing (ApiZones, item 180)
 		$startMs = $id ? int($startMs || 0) : 0;
-		$self->_note("→ phone: add #$n, " . ($it->{start} ? 'a fresh start' : 'next') . ', ' . ($id ? "track $id by its id" . ($startMs ? " from $startMs ms" : '') : "as the player's bytes") . " ($it->{mime})");
+		$self->_note("-> phone: add #$n, " . ($it->{start} ? 'a fresh start' : 'next') . ', ' . ($id ? "track $id by its id" . ($startMs ? " from $startMs ms" : '') : "as the player's bytes") . " ($it->{mime})");
 		# start_ms: where in the track Lyrion starts it (a seek, or its resume-by-restart); ready: the plugin holds it whole
 		# now in the phone's form (a start part-way into one still being made plays the player's bytes: no length to seek in)
 		$self->{send}->({ cmd => 'add', seq => 0 + $n, mime => $it->{mime}, fresh => $it->{start} ? \1 : \0,

@@ -26,7 +26,7 @@ sub finish {
 	}
 	unlink $part unless $ok;
 	unlink @statusFiles;
-	$HF->can('writeResult')->($out, { ok => $ok, ($ok ? () : (why => $why . (length $said ? " — $said" : ''))) });
+	$HF->can('writeResult')->($out, { ok => $ok, ($ok ? () : (why => $why . (length $said ? " - $said" : ''))) });
 	exit($ok ? 0 : 1);
 }
 

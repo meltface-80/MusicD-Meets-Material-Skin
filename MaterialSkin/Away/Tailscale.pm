@@ -179,7 +179,7 @@ sub _poll {
 					_again();
 				});
 			}
-			$log->info('Tailscale: waiting to be signed in (Settings → Away from home)') if $log && ($st->{state} // '') eq 'NeedsLogin' && ($was // '') ne 'NeedsLogin';
+			$log->info('Tailscale: waiting to be signed in (Settings > Away from home)') if $log && ($st->{state} // '') eq 'NeedsLogin' && ($was // '') ne 'NeedsLogin';
 			return if _watch($st);
 		}
 		_again();

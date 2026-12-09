@@ -108,7 +108,7 @@ subtest 'the helper' => sub {
 	my $bad = "$tmp/bad.opus";
 	$r = runOpus("{ { cat $src; echo 'decoder broke' >&2; false; echo \$? > $bad.st1; } | cat; } 2> $bad.sterr", 2, $bad);
 	is($r->[0], 0, 'a step that failed: not kept, though the last step made something');
-	like($r->[1], qr/step 1 ended 1 — decoder broke/, '…which step, and what it said');
+	like($r->[1], qr/step 1 ended 1 - decoder broke/, '…which step, and what it said');
 	ok(!-e $bad && !-e "$bad.part", '…no file, no part');
 
 	my $none = "$tmp/none.opus";
