@@ -133,7 +133,7 @@ class PhoneService : Service() {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
-        .build().also { player = it; it.addListener(object : Player.Listener { override fun onIsPlayingChanged(on: Boolean) { playing = on } }) }
+        .build().also { player = it; it.addListener(object : Player.Listener { override fun onIsPlayingChanged(on: Boolean) { playing = on; if (on) Handover.playing() } }) }
 
     private fun renderers() = object : DefaultRenderersFactory(this) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =

@@ -16,6 +16,13 @@
 - Away from home, Material lists only the phone's own player, as Mallard does: the zones at home can't be heard from
   away, so they leave the list (and the phone's player is chosen); home again, they come back. In the app only
   (`NativeReceiver.awayOnly`, `html/js/musicd-away.js`); a browser lists every player as before.
+- The queue goes with the phone, as Mallard's auto transfer (app Settings → Queue). Leaving home (within ten minutes
+  of being there), the queue of the last zone that played is put on the phone's player, ready to play from the same
+  track and place; optionally that zone is then stopped and cleared. Home again after a trip on which the queue was
+  taken or the phone played, the phone's queue goes to the zone chosen in Settings (else the last zone that played),
+  ready to play, unless that zone is playing (it is left alone, and the app says so). The phone's own music is never
+  stopped. Up to 100 tracks before the current one and 400 after; repeat kept. The plugin's
+  `/musicd/api/phone/take`, `/phone/give` and `/phone/zones` (`Away/Handover.pm`); the app's `Handover`, core `Trip`.
 - Settings → About → Save logs: the app's events (each way to Lyrion decided, a request Lyrion refused or couldn't
   answer, the network changing) and the page's errors, as a text file in Downloads.
 

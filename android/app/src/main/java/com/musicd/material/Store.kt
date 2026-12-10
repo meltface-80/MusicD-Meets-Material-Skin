@@ -72,6 +72,20 @@ object Store {
     fun usbDevice(c: Context): String? = p(c).getString("usb_device", null)
     fun setUsbDevice(c: Context, key: String?) = p(c).edit().apply { if (key.isNullOrBlank()) remove("usb_device") else putString("usb_device", key) }.apply()
 
+    /**
+     * The queue, leaving home and coming back (Settings → Queue, Handover): taken from the last zone that played when
+     * leaving; that zone then stopped; given back home; and the zone it goes to ("": the last zone that played).
+     */
+    fun queueOut(c: Context) = p(c).getBoolean("queue_out", true)
+    fun setQueueOut(c: Context, on: Boolean) = p(c).edit().putBoolean("queue_out", on).apply()
+    fun queueStopHome(c: Context) = p(c).getBoolean("queue_stop_home", false)
+    fun setQueueStopHome(c: Context, on: Boolean) = p(c).edit().putBoolean("queue_stop_home", on).apply()
+    fun queueIn(c: Context) = p(c).getBoolean("queue_in", true)
+    fun setQueueIn(c: Context, on: Boolean) = p(c).edit().putBoolean("queue_in", on).apply()
+    fun queueZone(c: Context): String = p(c).getString("queue_zone", null).orEmpty()
+    fun setQueueZone(c: Context, id: String, name: String) = p(c).edit().putString("queue_zone", id).putString("queue_zone_name", name).apply()
+    fun queueZoneName(c: Context): String = p(c).getString("queue_zone_name", null).orEmpty()
+
     /** The Tailscale engine has joined the tailnet at least once (its state is on disk too). */
     fun engineJoined(c: Context) = p(c).getBoolean("engine_joined", false)
     fun setEngineJoined(c: Context, on: Boolean) = p(c).edit().putBoolean("engine_joined", on).apply()

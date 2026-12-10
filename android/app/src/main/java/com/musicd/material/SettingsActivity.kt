@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 /**
  * THE APP'S OWN SETTINGS, native, in the skin's look (Look.kt), opened from Material's menu (its appSettings link).
  * One page at a time; back goes to the index, then to Material. The pages: Lyrion (SettingsServer), Away from home
- * (SettingsAway), This phone (SettingsPhone), About.
+ * (SettingsAway), This phone (SettingsPhone), Queue (SettingsQueue), About.
  */
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,7 +40,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onPause() { AppUpdate.paused(); super.onPause() }
 }
 
-private enum class Page { INDEX, SERVER, AWAY, PHONE, ABOUT }
+private enum class Page { INDEX, SERVER, AWAY, PHONE, QUEUE, ABOUT }
 
 @Composable
 private fun Pages(close: () -> Unit) {
@@ -55,6 +55,7 @@ private fun Pages(close: () -> Unit) {
             Page.SERVER -> SettingsServer(done = { page = Page.INDEX })
             Page.AWAY -> SettingsAway()
             Page.PHONE -> SettingsPhone()
+            Page.QUEUE -> SettingsQueue()
             Page.ABOUT -> About()
         }
         Gap()
@@ -71,6 +72,8 @@ private fun Index(open: (Page) -> Unit) {
         Item("Away from home", if (PhoneEngine.signedIn(c)) "On: over Tailscale when home doesn't answer" else "Not set up") { open(Page.AWAY) }
         Rule()
         Item("This phone", if (Store.phoneOn(c)) "A player of Lyrion's: ${Store.phoneName(c)}" else "Not a player") { open(Page.PHONE) }
+        Rule()
+        Item("Queue", queueSaid(c)) { open(Page.QUEUE) }
     }
     val activity = c as? android.app.Activity
     Card("App update") { Item("Update the app", AppUpdate.said.value) { activity?.let { AppUpdate.check(it) } } }

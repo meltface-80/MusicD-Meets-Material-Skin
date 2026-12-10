@@ -9,6 +9,7 @@ package Plugins::MaterialSkin::Away;
 use strict;
 use Slim::Utils::Log;
 use Plugins::MaterialSkin::Away::Api;
+use Plugins::MaterialSkin::Away::Handover;
 use Plugins::MaterialSkin::Away::Helper;
 use Plugins::MaterialSkin::Away::Listener;
 use Plugins::MaterialSkin::Away::PhoneFiles;
@@ -25,6 +26,7 @@ sub init {
 	Plugins::MaterialSkin::Away::ResumeInPlace::init($log);
 	Plugins::MaterialSkin::Away::Phones::init($log);
 	Plugins::MaterialSkin::Away::PhoneFiles::init($log);
+	Plugins::MaterialSkin::Away::Handover::init($log);
 	Plugins::MaterialSkin::Away::Listener::init();
 	Plugins::MaterialSkin::Away::Api::init($log);
 	Plugins::MaterialSkin::Away::Tailscale::init($log, \&Plugins::MaterialSkin::Away::Listener::port, \@Plugins::MaterialSkin::Away::Listener::PREFIXES);

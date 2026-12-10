@@ -11,6 +11,7 @@ use JSON::XS ();
 use Plugins::MaterialSkin::Away::ApiAway;
 use Plugins::MaterialSkin::Away::ApiPhone;
 use Plugins::MaterialSkin::Away::ApiTailscale;
+use Plugins::MaterialSkin::Away::Handover;
 use Plugins::MaterialSkin::Away::Listener;
 use Plugins::MaterialSkin::Away::Tailscale;
 
@@ -29,8 +30,9 @@ sub init {
 # The routes (a test reads them without Lyrion).
 sub table {
 	%GET = ('status' => \&_status, 'ping' => sub { $_[1]->(200, { ok => \1 }) },
-		Plugins::MaterialSkin::Away::ApiPhone::routes(), Plugins::MaterialSkin::Away::ApiTailscale::routes(), Plugins::MaterialSkin::Away::ApiAway::routes());
-	%POST = (Plugins::MaterialSkin::Away::ApiPhone::posts(), Plugins::MaterialSkin::Away::ApiTailscale::posts());
+		Plugins::MaterialSkin::Away::ApiPhone::routes(), Plugins::MaterialSkin::Away::ApiTailscale::routes(), Plugins::MaterialSkin::Away::ApiAway::routes(),
+		Plugins::MaterialSkin::Away::Handover::routes());
+	%POST = (Plugins::MaterialSkin::Away::ApiPhone::posts(), Plugins::MaterialSkin::Away::ApiTailscale::posts(), Plugins::MaterialSkin::Away::Handover::posts());
 	@PATTERNS = (Plugins::MaterialSkin::Away::ApiAway::patterns());   # [method, path regex, handler(q, done, captures…)]
 	return { GET => \%GET, POST => \%POST, PATTERNS => \@PATTERNS };
 }
