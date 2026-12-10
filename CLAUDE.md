@@ -17,19 +17,37 @@ avoid bloat: no accidental tags, no automatic releases, no cluttered history.
   green (owner, 9 Dec: "merge to main as you go"). Fast-forward or squash; one
   cohesive commit per piece of work, never a "fix typo" trail.
 
-## 2. Tags and releases: only when asked
+## 2. Update releases: only when asked, always this way
 
-- Never auto-tag. No workflow, hook or script creates a tag or GitHub release
-  on an ordinary commit or merge.
-- When the owner asks for a release: write `dist/release.json` (tags, titles,
-  notes in `dist/notes/`, files with their sha256, one marked latest) in a pull
-  request of its own; merging it to `main` is what publishes (the Publish
-  release workflow). `node tools/release/release.js check` must pass. The
-  signed APK sits in `dist/` beside the plugin's zip; the previous one is
-  removed when the next goes in.
-- A plugin release is `MaterialSkin/install.xml`'s version (keep the `100.`
-  prefix, docs/DETAILS.md explains why), then `python3 build.py`, committing
-  `MaterialSkin/`, `dist/` and `repo.xml` together.
+Mandarin's rules (meltface-80/mandarin `CLAUDE.md`, sections 2 to 4) hold here:
+never auto-tag, no tag or GitHub release on an ordinary commit or merge,
+squash-clean history, the version bumped only when the owner says. Adapted to
+this repository (owner, 10 Dec: "This is what you will do from now on for
+update releases"):
+
+1. Day-to-day work is merged to `main` as it is finished (section 1), with
+   what it changes under `## Unreleased` in CHANGELOG.md. No version change.
+2. When the owner asks for a release, it is done on one branch of its own,
+   `claude/release-<version>`, cut from `main`:
+   - the version everywhere it is shown: `MaterialSkin/install.xml` (keep the
+     `100.` prefix, docs/DETAILS.md says why), the app's `versionName` and
+     `versionCode` in `android/app/build.gradle.kts` (the same x.y.z), the
+     README; `## Unreleased` renamed to the version; README and docs/ brought
+     up to date with everything since the last release;
+   - `python3 build.py` (the zip in `dist/`, `repo.xml`);
+   - the signed APK (the owner's key, from the environment, never committed)
+     as `dist/MusicD-Material-<version>.apk`, the previous APK removed;
+   - the notes in `dist/notes/` and `dist/release.json`: the app's release
+     (`app-v<version>`) first, then the plugin's (`v100.<version>`), marked
+     latest; `node tools/release/release.js check` passes.
+3. `npm run check` and `cd android && ./gradlew :core:test :app:assembleRelease`
+   green, then a pull request into `main` that you open, and merge yourself
+   once its CI is green (squash).
+4. The merge runs **Publish release**: it waits for CI on the merged commit
+   (`.github/wait-for-ci.sh`, Mandarin's), then makes the tags and releases
+   the request names. Confirm both are up (the app's Settings → App update
+   reads them), then tell the owner how to update: the plugin from Lyrion's
+   plugin manager and a restart, the app from App update.
 
 ## 3. Commits
 

@@ -62,7 +62,8 @@ Only when the owner asks, the version goes on GitHub's Releases page too. A pull
 `dist/release.json`: each release's tag (the plugin's `v100.x.y.z`, the app's `app-vx.y.z`), title, notes (in
 `dist/notes/`) and files with their SHA-256 (the plugin's zip; the signed `MusicD-Material-<version>.apk`, kept in
 `dist/`), and which one is marked latest (the plugin). `node tools/release/release.js check` checks it. Merging it to
-`main` runs **Publish release**, which makes each missing release on the merged commit, in order. Nothing else makes one.
+`main` runs **Publish release**, which waits for CI to pass on the merged commit and then makes each missing release on
+it, in order. Nothing else makes one. The whole routine is in CLAUDE.md, section 2.
 The app's Settings → App update reads these releases (any published, non-pre-release one) for the newest APK named
 exactly `MusicD-Material-x.y.z.apk`, and checks the download against the SHA-256 GitHub gives for it.
 

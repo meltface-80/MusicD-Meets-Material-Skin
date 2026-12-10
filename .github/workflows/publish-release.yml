@@ -4,7 +4,10 @@ name: Publish release
 # for a release, `dist/release.json` is written for it in a pull request of its own, and merging that publishes it
 # (CLAUDE.md, "Tags and releases"). Never on an ordinary commit. Each release is made on the merged commit, in the order
 # listed, with its files attached; one whose tag already exists is left alone, so running it again (Run workflow) only
-# makes what is missing. The files are checked against the request's sha256 first (tools/release/release.js).
+# makes what is missing. The files are checked against the request's sha256 first (tools/release/release.js), and
+# nothing is published until CI has passed on the same commit, every job of it (.github/wait-for-ci.sh, Mandarin's).
+# Mandarin's releases start from a tag pushed by hand; here the merge of the request does, as this repository's
+# sessions can't push tags or make releases themselves.
 on:
   push:
     branches: [main]
@@ -13,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: read     # to see CI's runs (.github/wait-for-ci.sh)
 
 concurrency:
   group: publish-release
@@ -22,7 +26,7 @@ jobs:
   publish:
     name: Releases
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +34,11 @@ jobs:
           node-version: 20
       - name: The request checks out
         run: node tools/release/release.js check
+      - name: Wait for CI to pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/wait-for-ci.sh "$GITHUB_SHA"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
