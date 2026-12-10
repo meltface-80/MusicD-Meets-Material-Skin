@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.7 (plugin 100.1.1.7, app 1.1.7) - 10 Dec 2026
 
 ### What's new
 - Android Auto, as Mallard's but with what Material has: two tabs, kept short for the road. **Random** starts with
