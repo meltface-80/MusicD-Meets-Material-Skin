@@ -1,17 +1,20 @@
 package com.musicd.material
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.musicd.material.core.Away
@@ -28,7 +31,8 @@ object Overlay {
     fun Screen(state: State, onSettings: () -> Unit, onRetry: () -> Unit) = Look.Theme {
         if (state is State.Ready) return@Theme
         Column(Modifier.fillMaxSize().background(Look.bg).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("MusicD", style = MaterialTheme.typography.headlineMedium, color = Look.text)
+            // The owner's MusicD logo (10 Dec): the duck's head centred over the name and its wave, white on clear.
+            Image(painterResource(R.drawable.musicd_logo), contentDescription = "MusicD", modifier = Modifier.width(200.dp))
             Gap()
             when (state) {
                 State.Finding -> { CircularProgressIndicator(color = Look.accent); Gap(); Text("Finding Lyrion…", color = Look.dim) }
