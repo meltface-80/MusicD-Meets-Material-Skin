@@ -4,12 +4,14 @@ name: Android release
 # push, and it makes no tag and no GitHub release (CLAUDE.md, "Tags and releases"). Signed with the owner's key from
 # the repository's secrets (docs/DETAILS.md, "Releasing"):
 #   MUSICD_KEYSTORE_BASE64 (the .jks, base64), MUSICD_KEYSTORE_PASSWORD, MUSICD_KEY_ALIAS, MUSICD_KEY_PASSWORD.
-# The signed APK is kept as the run's artifact.
+# The signed APK is kept as the run's artifact. Run on a release branch (claude/release-<version>, CLAUDE.md section 2)
+# it is also committed there as dist/MusicD-Material-<version>.apk, the previous APK removed: the release request
+# takes it from there (an artifact can't be fetched from a Claude session; git can). Nothing else is committed.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   release:
@@ -99,3 +101,16 @@ jobs:
           name: ${{ steps.apk.outputs.name }}
           path: ${{ steps.apk.outputs.name }}.apk
           retention-days: 90
+      - name: Onto the release branch
+        if: startsWith(github.ref, 'refs/heads/claude/release-')
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          case "$GITHUB_REF_NAME" in claude/release-*) ;; *) exit 0;; esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q --ignore-unmatch dist/MusicD-Material-*.apk
+          cp "$NAME.apk" "dist/$NAME.apk"
+          git add "dist/$NAME.apk"
+          git commit -q -m "Release: $NAME.apk, signed by the Android release workflow (the owner's key, from the secrets)"
+          git push -q origin "HEAD:$GITHUB_REF_NAME"

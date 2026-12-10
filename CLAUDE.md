@@ -34,7 +34,7 @@ update releases"):
    release, do it (step 2 on); if not, ask them in the report on the finished
    work. Never release unasked, never leave finished work unreleased without
    asking. The signing key is not kept in a session: ask for it with the
-   release (step 2).
+   release (step 2), unless the repository's secrets hold it (they do).
 2. When the owner asks for a release, it is done on one branch of its own,
    `claude/release-<version>`, cut from `main`:
    - the version everywhere it is shown: `MaterialSkin/install.xml` (keep the
@@ -43,11 +43,16 @@ update releases"):
      README; `## Unreleased` renamed to the version; README and docs/ brought
      up to date with everything since the last release;
    - `python3 build.py` (the zip in `dist/`, `repo.xml`);
-   - the signed APK (the owner's key, from the environment or given by the
-     owner for this release, never committed, deleted from the session once
-     the APK is built) as `dist/MusicD-Material-<version>.apk`, the previous
-     APK removed; its certificate checked against the last release's
-     (`apksigner verify --print-certs`), so it installs over the top;
+   - the signed APK as `dist/MusicD-Material-<version>.apk`, the previous APK
+     removed: built by the **Android release** workflow on the release branch
+     (dispatched: `gh api -X POST …/actions/workflows/<id>/dispatches -f
+     ref=claude/release-<version>`), signed there with the owner's key from
+     the repository's secrets (owner, 10 Dec: all four added), which commits
+     it to the release branch (an artifact can't be fetched from a session;
+     git can). The key never comes into a session; only if the
+     secrets can't be used, the owner gives it for that release and it is
+     deleted once the APK is built. Its certificate checked against the last
+     release's (`apksigner verify --print-certs`), so it installs over the top;
    - the notes in `dist/notes/` and `dist/release.json`: the app's release
      (`app-v<version>`) first, then the plugin's (`v100.<version>`), marked
      latest; `node tools/release/release.js check` passes.
