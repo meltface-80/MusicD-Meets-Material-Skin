@@ -17,7 +17,7 @@ avoid bloat: no accidental tags, no automatic releases, no cluttered history.
   green (owner, 9 Dec: "merge to main as you go"). Fast-forward or squash; one
   cohesive commit per piece of work, never a "fix typo" trail.
 
-## 2. Update releases: only when asked, always this way
+## 2. Update releases: after each piece of work, asked for; always this way
 
 Mandarin's rules (meltface-80/mandarin `CLAUDE.md`, sections 2 to 4) hold here:
 never auto-tag, no tag or GitHub release on an ordinary commit or merge,
@@ -27,6 +27,14 @@ update releases"):
 
 1. Day-to-day work is merged to `main` as it is finished (section 1), with
    what it changes under `## Unreleased` in CHANGELOG.md. No version change.
+   **When the work the owner gave is all finished, it needs a release** of the
+   plugin and the app (owner, 10 Dec: "When you complete work like the last
+   items I gave you, you'll need to create a new release for the plugin and
+   app. If I don't tell you then you must ask."): if the owner has said to
+   release, do it (step 2 on); if not, ask them in the report on the finished
+   work. Never release unasked, never leave finished work unreleased without
+   asking. The signing key is not kept in a session: ask for it with the
+   release (step 2).
 2. When the owner asks for a release, it is done on one branch of its own,
    `claude/release-<version>`, cut from `main`:
    - the version everywhere it is shown: `MaterialSkin/install.xml` (keep the
@@ -35,8 +43,11 @@ update releases"):
      README; `## Unreleased` renamed to the version; README and docs/ brought
      up to date with everything since the last release;
    - `python3 build.py` (the zip in `dist/`, `repo.xml`);
-   - the signed APK (the owner's key, from the environment, never committed)
-     as `dist/MusicD-Material-<version>.apk`, the previous APK removed;
+   - the signed APK (the owner's key, from the environment or given by the
+     owner for this release, never committed, deleted from the session once
+     the APK is built) as `dist/MusicD-Material-<version>.apk`, the previous
+     APK removed; its certificate checked against the last release's
+     (`apksigner verify --print-certs`), so it installs over the top;
    - the notes in `dist/notes/` and `dist/release.json`: the app's release
      (`app-v<version>`) first, then the plugin's (`v100.<version>`), marked
      latest; `node tools/release/release.js check` passes.
