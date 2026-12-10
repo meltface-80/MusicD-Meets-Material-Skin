@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // The skin's own version (MaterialSkin/install.xml without its "100."): code = major·10000 + minor·100 + patch.
-        versionCode = 10110
-        versionName = "1.1.10"
+        versionCode = 10111
+        versionName = "1.1.11"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }
