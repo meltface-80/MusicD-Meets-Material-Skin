@@ -67,7 +67,8 @@ The Android app keeps the same version (`android/app/build.gradle.kts`: `version
 the repository. Set four repository secrets once (Settings → Secrets and variables → Actions):
 `MUSICD_KEYSTORE_BASE64` (the `.jks` file, base64), `MUSICD_KEYSTORE_PASSWORD`, `MUSICD_KEY_ALIAS` and
 `MUSICD_KEY_PASSWORD`. Then Actions → **Android release** → Run workflow builds `MusicD-Material-<version>.apk` as the
-run's artifact (no tag, no GitHub release); a release takes its APK from there into `dist/`. To build it yourself, set `MUSICD_KEYSTORE` to the `.jks` file's path and
+run's artifact (no tag, no GitHub release); run on a release branch (`claude/release-<version>`), it also commits the
+APK there as `dist/MusicD-Material-<version>.apk`, for the release request. To build it yourself, set `MUSICD_KEYSTORE` to the `.jks` file's path and
 the other three, then `cd android && ./gradlew :app:assembleRelease`; without them the build is left unsigned.
 Every update must be signed with the same key: Android won't install one signed with another over it.
 

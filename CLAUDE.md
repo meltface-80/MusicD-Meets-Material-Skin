@@ -47,8 +47,9 @@ update releases"):
      removed: built by the **Android release** workflow on the release branch
      (dispatched: `gh api -X POST …/actions/workflows/<id>/dispatches -f
      ref=claude/release-<version>`), signed there with the owner's key from
-     the repository's secrets (owner, 10 Dec: all four added), and taken from
-     the run's artifact. The key never comes into a session; only if the
+     the repository's secrets (owner, 10 Dec: all four added), which commits
+     it to the release branch (an artifact can't be fetched from a session;
+     git can). The key never comes into a session; only if the
      secrets can't be used, the owner gives it for that release and it is
      deleted once the APK is built. Its certificate checked against the last
      release's (`apksigner verify --print-certs`), so it installs over the top;
