@@ -112,6 +112,14 @@ upstream's own changes (the scripts are the minified `material.min.js` and `mate
 With them, Listen Later (CrystalGipsy) adds **Add to Listen Later** and **Add to Wish List** to albums from Qobuz and
 your library, tracks in the queue and Now Playing, and leaves them off its own list.
 
+## Each release is fetched afresh
+
+Lyrion lets browsers and the app keep Material's scripts and style sheets for a long time, so the page names each with a
+revision (`material.min.js?r=…`) and a new revision is fetched anew. Every file `index.html` loads carries the plugin's
+version as that revision (`$version`, or `LMS_MATERIAL_REVISION` for the two loaded later), so a release reaches phones
+and browsers without clearing anything; a test (`test/js/pageassets.test.js`) fails on a revision kept by hand, as the
+one that kept 1.1.8's scripts from the app was.
+
 ## Installing by hand
 
 1. Download the latest `MusicD-meets-Material-vX.Y.Z.zip`.
