@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The lock screen and the notification showed Lyrion's radio mast, not the album's cover, for tracks from Qobuz and
+  other services. The app asked Lyrion for the track's coverid first, which for a streamed track is its own remote id
+  with no picture; it now takes the track's artwork_url first, as Material does, and the coverid only after it.
+
 ## 1.1.9 (plugin 100.1.1.9, app 1.1.9) - 10 Dec 2026
 
 ### Fixed

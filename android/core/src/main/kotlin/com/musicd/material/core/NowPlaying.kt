@@ -56,14 +56,18 @@ data class NowPlaying(
             )
         }
 
-        /** The track's picture as a path on Lyrion, sized for the lock screen. */
+        /**
+         * The track's picture as a path on Lyrion, sized for the lock screen: its artwork_url first, then its coverid, as
+         * Material picks it. A streamed track (Qobuz and the like) has a coverid too, its own negative id, but Lyrion has
+         * no picture for that and answers with its radio mast; the album's cover is the artwork_url.
+         */
         fun cover(t: JSONObject): String? {
+            val url = t.str("artwork_url")
+            if (url.startsWith("http://") || url.startsWith("https://")) return "/imageproxy/" + URLEncoder.encode(url, "UTF-8") + "/image_${COVER_PX}x${COVER_PX}_o"
+            if (url.isNotEmpty()) return "/" + url.trimStart('/')
             val id = t.str("coverid")
             if (id.isNotEmpty() && id != "0") return "/music/" + URLEncoder.encode(id, "UTF-8") + "/cover_${COVER_PX}x${COVER_PX}_o"
-            val url = t.str("artwork_url")
-            if (url.isEmpty()) return null
-            if (url.startsWith("http://") || url.startsWith("https://")) return "/imageproxy/" + URLEncoder.encode(url, "UTF-8") + "/image_${COVER_PX}x${COVER_PX}_o"
-            return "/" + url.trimStart('/')
+            return null
         }
 
         private fun JSONObject.str(k: String): String = if (!has(k) || isNull(k)) "" else optString(k)

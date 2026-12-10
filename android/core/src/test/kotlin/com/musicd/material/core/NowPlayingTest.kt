@@ -58,6 +58,19 @@ class NowPlayingTest {
         assertEquals("/html/images/radio.png", NowPlaying.cover(JSONObject().put("artwork_url", "/html/images/radio.png")))
     }
 
+    /** A Qobuz track: Lyrion's status gives it a coverid (its negative remote id, with no picture: the radio mast) and
+     *  the album's cover as artwork_url; the cover is what the lock screen shows, as Material does. */
+    @Test fun aStreamedTrackShowsItsAlbumsCoverNotTheRadioMast() {
+        val qobuz = JSONObject().put("coverid", "-180330032").put("artwork_url", "https://static.qobuz.com/images/covers/ab/cd/0724384112345_600.jpg")
+        assertEquals("/imageproxy/https%3A%2F%2Fstatic.qobuz.com%2Fimages%2Fcovers%2Fab%2Fcd%2F0724384112345_600.jpg/image_512x512_o", NowPlaying.cover(qobuz))
+        val parsed = NowPlaying.parse(JSONObject(real).put("playlist_loop", JSONArray().put(qobuz.put("title", "Enchanted").put("artist", "Delerium"))))!!
+        assertEquals(NowPlaying.cover(qobuz), parsed.cover)
+        // With no artwork_url, Lyrion's own answer for the remote id is all there is.
+        assertEquals("/music/-180330032/cover_512x512_o", NowPlaying.cover(JSONObject().put("coverid", "-180330032")))
+        // A library track: no artwork_url, its coverid.
+        assertEquals("/music/4f1a2b3c/cover_512x512_o", NowPlaying.cover(JSONObject().put("coverid", "4f1a2b3c").put("artwork_url", JSONObject.NULL)))
+    }
+
     @Test fun buttonsAsLyrionsCommands() {
         assertEquals(listOf("play"), NowPlaying.command("play"))
         assertEquals(listOf("pause", "1"), NowPlaying.command("pause"))
