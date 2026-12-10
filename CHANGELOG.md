@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.8 (plugin 100.1.1.8, app 1.1.8) - 10 Dec 2026
 
 ### Fixed
 - Other plugins' entries in Material's menus, missing here: Listen Later's **Add to Listen Later** and **Add to Wish
