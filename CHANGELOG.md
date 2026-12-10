@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.6 (plugin 100.1.1.6, app 1.1.6) - 10 Dec 2026
 
 ### Fixed
 - App 1.1.5 showed "Web page not available … net::ERR_CONNECTION_REFUSED" instead of Material. The app's own address
