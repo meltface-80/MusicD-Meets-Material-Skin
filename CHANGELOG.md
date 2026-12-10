@@ -27,6 +27,8 @@
 - CI lints the app (Android lint, errors fail the build), and the release routine runs it: 1.1.5's fault was one only
   an Android phone shows. Lint's other errors were fixed with it: the USB DAC's receiver registered through
   ContextCompat, and the phone's player's Media3 opt-in.
+- CI installs the Perl modules the tests need even on runner images that leave Ubuntu's archive out of apt's
+  sources (it adds the archive when the packages can't be found).
 
 ## 1.1.6 (plugin 100.1.1.6, app 1.1.6) - 10 Dec 2026
 
