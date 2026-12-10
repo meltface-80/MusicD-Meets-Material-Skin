@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.10 (plugin 100.1.1.10, app 1.1.10) - 10 Dec 2026
 
 ### Fixed
 - The lock screen and the notification showed Lyrion's radio mast, not the album's cover, for tracks from Qobuz and
