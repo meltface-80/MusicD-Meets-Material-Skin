@@ -40,6 +40,10 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
 - **Lyrion with a password** (Lyrion → Settings → Advanced → Security): type it in the app's Settings → Lyrion and
   every request carries it, Material's pages, the phone's player and its tracks, at home and away. It is kept on the
   phone only (never backed up) and given only to your own Lyrion.
+- **Android Auto.** Two tabs: Random (Random album, one tap for any album in the library, then 20 random releases)
+  and Recently added; a tap plays the album on this phone, the car's controls are the phone's. Voice plays the album
+  named, or one at random. An app installed from outside the Play Store needs Android Auto's "Unknown sources"
+  (Android Auto's settings: tap Version ten times for developer settings).
 - **Logs.** Settings → About → Save logs writes the app's events (each way to Lyrion, the network changing, a queue
   handed over, a request refused) and the page's errors to a text file in Downloads.
 

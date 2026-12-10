@@ -65,7 +65,14 @@ class PhoneService : Service() {
         if (rl != null) rl.moved() else if (r.base != null) work.execute { hello() }   // a hello already due: begin() keeps one relay
     }
 
-    override fun onCreate() { super.onCreate(); UsbDac.listen(onUsb); Reach.listen(onReach) }
+    /** The phone's one media session, for the service's life: the lock screen's, the notification's and the car's. */
+    private lateinit var media: android.media.session.MediaSession
+
+    override fun onCreate() {
+        super.onCreate()
+        media = android.media.session.MediaSession(this, "MusicDMaterialPhone").also { token = it.sessionToken }
+        UsbDac.listen(onUsb); Reach.listen(onReach)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -96,7 +103,7 @@ class PhoneService : Service() {
         val p = ensurePlayer()
         p.stop(); p.clearMediaItems()
         session?.release()
-        val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, pauseHere = { player?.pause() },
+        val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, media, pauseHere = { player?.pause() },
             ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start(); it.soundOn(usbSink?.usb == true) }
         ahead?.stop()
         val a = PhoneAhead(this, id, cache).also { ahead = it }
@@ -104,6 +111,7 @@ class PhoneService : Service() {
         relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
             onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a,
             playingOn = s::playingOn, inTouch = s::inTouch).also { it.start() }
+        ready = id
     }
 
     /** Lyrion let the player go (it restarted): hello again, on the relay's own thread. */
@@ -180,6 +188,8 @@ class PhoneService : Service() {
         Reach.unlisten(onReach)
         relay?.stop(); relay = null
         session?.release(); session = null
+        ready = null; token = null
+        runCatching { media.isActive = false; media.release() }
         ahead?.stop(); ahead = null
         player?.release(); player = null; usbSink = null
         val id = playerId
@@ -194,6 +204,12 @@ class PhoneService : Service() {
     companion object {
         /** Whether the phone's player is playing now (Reach keeps Tailscale ready at home while it does). */
         @Volatile var playing = false
+            private set
+        /** The service's media session, while it runs (Android Auto's: CarService). */
+        @Volatile var token: android.media.session.MediaSession.Token? = null
+            private set
+        /** The phone's player id once Lyrion has it (hello done): what the car plays on. */
+        @Volatile var ready: String? = null
             private set
         private const val CHANNEL = "phone"
         private const val NOTIFICATION = 1

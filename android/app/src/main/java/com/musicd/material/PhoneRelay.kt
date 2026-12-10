@@ -37,6 +37,7 @@ import java.util.concurrent.Executors
  * THREADS: the event channel is read on a thread of its own; every command and every player call happens on the main
  * thread (posted there); reports go out one at a time on their own thread, in order, none while the channel is down.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PhoneRelay(
     private val player: ExoPlayer, private val playerId: String, private val sources: MediaSource.Factory,
     private val volume: PhoneVolume, private val form: () -> String?,
