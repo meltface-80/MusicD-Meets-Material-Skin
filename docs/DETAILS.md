@@ -95,6 +95,23 @@ Semantic versioning, where this skin’s version is independent of the underlyin
 
 Lyrion keeps only the highest version when two repositories list a plugin with the same name, and this skin must keep the name `MaterialSkin`. The `100.` prefix makes it outrank stock Material (6.x), so stock Material won't install or update over it. The real skin version is what follows the prefix (`100.1.1.1` = `1.1.1`).
 
+## Other plugins' menu entries (ported from newer Material)
+
+This skin is built on Material 6.4.2, but a plugin that asks for Material's version reads `100.x` as newer than any
+stock Material, and uses what newer Materials offer plugins. So what plugins rely on from them is ported here, from
+upstream's own changes (the scripts are the minified `material.min.js` and `material-deferred.min.js`; the server half is
+`MaterialSkin/Actions.pm`, as `Plugin.pm` only shrinks):
+
+- **Plugins register their own menu entries** (6.4.6, 6.4.8): `Plugins::MaterialSkin::Plugin::registerCustomAction`,
+  served to the page as `material-skin plugin-actions`, merged after your own `actions.json` (a repeated title is shown
+  once; pinned actions stay yours alone); a section registered empty hides the generic entries on that plugin's own list.
+- **Entries on streaming albums, artists and tracks** (6.4.4): `online-album` and the like, e.g. Qobuz New Releases on
+  the home screen, with `$SERVICE` and `$SUBTITLE` for the command, and a home screen row taking its list's entries.
+- **`header-basic` rows** (6.4.3): a heading with no actions, as Listen Later's own lists use.
+
+With them, Listen Later (CrystalGipsy) adds **Add to Listen Later** and **Add to Wish List** to albums from Qobuz and
+your library, tracks in the queue and Now Playing, and leaves them off its own list.
+
 ## Installing by hand
 
 1. Download the latest `MusicD-meets-Material-vX.Y.Z.zip`.
