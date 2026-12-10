@@ -1,0 +1,137 @@
+package com.musicd.material.core
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+
+class PageProxyTest {
+    /** A stand-in Lyrion: each request's head kept, [reply] writes the answer (raw bytes). */
+    private class Fake(val reply: (HttpHead, ByteArray, Socket) -> Unit) {
+        val seen: MutableList<HttpHead> = Collections.synchronizedList(mutableListOf())
+        val server = ServerSocket().apply { bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)) }
+        val base = "http://127.0.0.1:${server.localPort}"
+        init {
+            Thread {
+                while (!server.isClosed) {
+                    val s = runCatching { server.accept() }.getOrNull() ?: break
+                    Thread {
+                        s.use {
+                            val input = BufferedInputStream(s.getInputStream())
+                            val h = HttpHead.read(input) ?: return@Thread
+                            val body = if (h.length > 0) input.readNBytes(h.length.toInt()) else ByteArray(0)
+                            seen.add(h)
+                            reply(h, body, s)
+                        }
+                    }.start()
+                }
+            }.apply { isDaemon = true }.start()
+        }
+        fun close() = server.close()
+    }
+
+    private val fakes = mutableListOf<Fake>()
+    private var proxy: PageProxy? = null
+    @After fun done() { proxy?.close(); fakes.forEach { it.close() } }
+
+    private fun fake(reply: (HttpHead, ByteArray, Socket) -> Unit) = Fake(reply).also { fakes.add(it) }
+    private fun ok(text: String, extra: String = "") = { _: HttpHead, _: ByteArray, s: Socket ->
+        s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${text.length}\r\n$extra\r\n$text".toByteArray())
+    }
+
+    /** A way to Lyrion that answers [bases] in turn, one more each time the last one failed. */
+    private class Ways(vararg val bases: String?) : PageProxy.Way {
+        val failures = AtomicInteger()
+        override fun base(waitMs: Long) = bases.getOrNull(minOf(failures.get(), bases.size - 1))
+        override fun failed(base: String) { failures.incrementAndGet() }
+    }
+
+    private fun start(way: PageProxy.Way) = PageProxy(way).start().also { proxy = it }
+
+    /** A raw request to the proxy; the whole answer as text. */
+    private fun ask(p: PageProxy, request: String): String = Socket("127.0.0.1", p.port).use { s ->
+        s.getOutputStream().write(request.toByteArray())
+        s.getInputStream().readBytes().toString(Charsets.ISO_8859_1)
+    }
+
+    @Test fun aRequestGoesToLyrionAsLyrionsOwn() {
+        val lyrion = fake(ok("hello", "Location: http://127.0.0.1:1/x\r\n"))
+        val p = start(Ways(lyrion.base))
+        val answer = ask(p, "GET /material/ HTTP/1.1\r\nHost: 127.0.0.1:${p.port}\r\nReferer: ${p.origin}/material/\r\nConnection: keep-alive\r\n\r\n")
+        assertTrue(answer, answer.startsWith("HTTP/1.1 200 OK"))
+        assertTrue(answer, answer.endsWith("\r\n\r\nhello"))
+        assertTrue(answer, answer.contains("Connection: close"))
+        val h = lyrion.seen.single()
+        assertEquals(lyrion.base.removePrefix("http://"), h.get("Host"))
+        assertEquals("${lyrion.base}/material/", h.get("Referer"))
+        assertEquals("close", h.get("Connection"))
+    }
+
+    @Test fun lyrionsRedirectsStayOnThePage() {
+        val lyrion = fake { _, _, s -> s.getOutputStream().write("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:${s.localPort}/material/\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
+        val p = start(Ways(lyrion.base))
+        val answer = ask(p, "GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+        assertTrue(answer, answer.contains("Location: ${p.origin}/material/\r\n"))
+    }
+
+    @Test fun aChunkedAnswerIsPassedOnWhole() {
+        val chunks = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"
+        val lyrion = fake { _, _, s -> s.getOutputStream().write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n$chunks".toByteArray()); Thread.sleep(300) }
+        val p = start(Ways(lyrion.base))
+        val answer = ask(p, "POST /jsonrpc.js HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
+        assertTrue(answer, answer.endsWith("\r\n\r\n$chunks"))
+    }
+
+    @Test fun whenTheWayGoesTheRequestWaitsForTheNextOne() {
+        val gone = ServerSocket(0).let { val port = it.localPort; it.close(); "http://127.0.0.1:$port" }   // nothing listens: refused
+        val away = fake(ok("away"))
+        val ways = Ways(gone, away.base)
+        val p = start(ways)
+        val answer = ask(p, "POST /jsonrpc.js HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
+        assertTrue(answer, answer.endsWith("away"))
+        assertEquals(1, ways.failures.get())
+        assertEquals("{}".length.toLong(), away.seen.single().length)
+    }
+
+    @Test fun noWayAtAllIsSaidPlainly() {
+        val p = start(Ways(null))
+        assertTrue(ask(p, "GET / HTTP/1.1\r\nHost: x\r\n\r\n").startsWith("HTTP/1.1 503"))
+    }
+
+    @Test fun aCommandLostOnTheWayIsNotSentTwice() {
+        val dropping = fake { _, _, _ -> }   // reads the request, then hangs up without answering
+        val ways = Ways(dropping.base)
+        val p = start(ways)
+        assertTrue(ask(p, "POST /jsonrpc.js HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}").startsWith("HTTP/1.1 502"))
+        Thread.sleep(200)
+        assertEquals(1, dropping.seen.size)
+    }
+
+    @Test fun aPageLostOnTheWayIsAskedForAgain() {
+        val dropping = fake { _, _, _ -> }
+        val home = fake(ok("page"))
+        val p = start(Ways(dropping.base, home.base))
+        assertTrue(ask(p, "GET /material/ HTTP/1.1\r\nHost: x\r\n\r\n").endsWith("page"))
+    }
+
+    @Test fun headsAreReadAndFramedExactly() {
+        val h = HttpHead.read(ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: 3\r\nX: a: b\r\n\r\nabcEXTRA".toByteArray()))!!
+        assertEquals(200, h.status)
+        assertEquals(3L, h.length)
+        assertEquals("a: b", h.get("x"))
+        val out = ByteArrayOutputStream()
+        HttpHead.copyBody(h, ByteArrayInputStream("abcEXTRA".toByteArray()), out)
+        assertEquals("abc", out.toString())
+        assertTrue(HttpHead.bodiless("HEAD", 200))
+        assertTrue(HttpHead.bodiless("GET", 304))
+    }
+}

@@ -56,4 +56,24 @@ class AwayTest {
         assertEquals("Away, through Tailscale", Away.now(Away.Way.AWAY))
         assertEquals("Not connected to Lyrion", Away.now(Away.Way.NONE))
     }
+
+    @Test fun onMobileDataAloneHomeIsNotAsked() {
+        assertFalse(Away.askHome(onWifi = false, onVpn = false))
+        assertTrue(Away.askHome(onWifi = true, onVpn = false))
+        assertTrue(Away.askHome(onWifi = false, onVpn = true))
+    }
+
+    @Test fun aBlipOnHomeWifiIsNotLeaving() {
+        assertEquals(Away.HOME_MISSES, Away.knocks(wasHome = true, onWifi = true))
+        assertEquals(1, Away.knocks(wasHome = false, onWifi = true))
+        assertEquals(1, Away.knocks(wasHome = true, onWifi = false))
+    }
+
+    @Test fun tailscaleIsKeptReadyAtHomeOnlyWhileWanted() {
+        assertTrue(Away.warm(true, "100.64.0.2:3390", onScreen = true, playing = false))
+        assertTrue(Away.warm(true, "100.64.0.2:3390", onScreen = false, playing = true))
+        assertFalse(Away.warm(true, "100.64.0.2:3390", onScreen = false, playing = false))
+        assertFalse(Away.warm(false, "100.64.0.2:3390", onScreen = true, playing = true))
+        assertFalse(Away.warm(true, null, onScreen = true, playing = true))
+    }
 }

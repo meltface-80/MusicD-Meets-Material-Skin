@@ -3,6 +3,7 @@ package com.musicd.material
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import com.musicd.material.core.Away
 import com.musicd.material.core.Looks
 import com.musicd.material.core.Login
@@ -13,13 +14,17 @@ import java.util.concurrent.TimeUnit
 
 /**
  * THE WAY TO LYRION, home or away (Mallard's Away.kt, the app's half). At home Lyrion's own address; when it doesn't
- * answer and this phone is signed in to Tailscale, 127.0.0.1 through the phone's Tailscale engine. One decision at a time (@Synchronized
- * [resolve]); the result is read anywhere ([base]). While the app is in use or the phone plays, the engine's lease is
- * renewed, one timer only (it is cancelled before it is set again).
- * THE NETWORK CHANGING (Wi-Fi to mobile data and back) is a fresh look, as Mallard's: a moment after Android says so,
- * coalesced, so a flurry is one look ([look]); whoever wants the answer listens ([listen]). A look asked for while one
- * runs makes the running one stale: its Tailscale join gives up at its next step, so "home again" never waits minutes
- * behind a join begun on the network just left.
+ * answer and this phone is signed in to Tailscale, 127.0.0.1 through the phone's Tailscale engine. One decision at a
+ * time (@Synchronized [resolve]); the result is read anywhere ([base]), and Material's page waits on it ([awaitBase]).
+ *
+ * As quick as Mallard's (owner, 10 Dec: "Mallard is more smooth"): on mobile data alone home isn't asked (it can't
+ * answer), so the phone is away at once; over Wi-Fi home is asked over Wi-Fi itself, and while at home it takes three
+ * misses to count as leaving. At home, while the app is on screen or the phone plays, Tailscale is joined ahead and
+ * kept so (Away.warm): leaving home is then a switch, not a join.
+ *
+ * THE NETWORK CHANGING is a fresh look: a moment after Android says so, coalesced (a pending look only ever comes
+ * sooner), so a flurry is one look ([look]); whoever wants the answer listens ([listen]). A look asked for while one
+ * runs makes the running one stale: its knocks and join give up at their next step.
  */
 object Reach {
     data class Result(val way: Away.Way, val base: String?, val why: String = "")
@@ -33,49 +38,104 @@ object Reach {
     val base: String? get() = current.base
     val away: Boolean get() = current.way == Away.Way.AWAY
 
+    /** The app on screen (MainActivity): Tailscale is kept ready at home while it is, or while the phone plays. */
+    @Volatile var onScreen = false
+
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "reach-lease").apply { isDaemon = true } }
     private var lease: ScheduledFuture<*>? = null
     private var watching = false
+    @Volatile private var app: Context? = null
     private val looks = Executors.newSingleThreadExecutor { r -> Thread(r, "reach-look").apply { isDaemon = true } }
     private val turns = Looks()                    // one look waiting at most; a running one overtaken is stale
     private var soon: ScheduledFuture<*>? = null   // the look a network change asked for (one at a time)
+    private var soonAt = 0L
+    private var lastNet = ""                       // the default network's kind, last seen
     private val listeners = CopyOnWriteArrayList<(Result) -> Unit>()
+
+    // Decisions counted, so Material's page can wait for the next one after its way failed (PageProxy.Way).
+    private val decided = Object()
+    private var decisions = 0L
+    private var failedAt = -1L
 
     /** Told each decision a look makes, on the look's own thread. */
     fun listen(l: (Result) -> Unit) { listeners.add(l) }
     fun unlisten(l: (Result) -> Unit) { listeners.remove(l) }
 
     /**
-     * Decide afresh, off the caller's thread; listeners told. Asked for while a look waits to run: that one. Asked for
-     * while one runs: it is stale (its join gives up), and this one runs after it.
+     * Decide afresh, off the caller's thread; listeners told, then (at home, when wanted) Tailscale joined ahead. Asked
+     * for while a look waits to run: that one. Asked for while one runs: it is stale, and this one runs after it.
      */
     fun look(c: Context) {
-        val app = c.applicationContext
+        val a = c.applicationContext.also { app = it }
         if (!turns.ask()) return
         runCatching {
             looks.execute {
                 val mine = turns.begin()
-                val r = resolve(app) { turns.stale(mine) }
+                val stale = { turns.stale(mine) }
+                val r = resolve(a, stale)
                 for (l in listeners) runCatching { l(r) }
+                if (r.way == Away.Way.HOME && warmWanted(a) && !stale()) {
+                    val ok = PhoneEngine.connect(a, Away.target(Store.tailnet(a))!!, stale)
+                    PageLog.event(if (ok) "Tailscale ready at home" else "Tailscale not ready at home yet")
+                }
             }
         }.onFailure { turns.dropped() }
     }
 
-    /** A look in [ms], replacing one a network change already asked for. */
+    /** A look in [ms], or sooner if one is already due sooner (Mallard's: the Wi-Fi lost, then mobile data come). */
     private fun lookIn(c: Context, ms: Long) = synchronized(timer) {
+        val at = System.currentTimeMillis() + ms
+        if (soon?.isDone == false && soonAt <= at) return@synchronized
         soon?.cancel(false)
+        soonAt = at
         soon = timer.schedule({ look(c) }, ms, TimeUnit.MILLISECONDS)
     }
 
     /**
-     * Decide afresh. Blocking: seconds at most at home, longer while the engine joins away (given up once [stale] says a
-     * newer look was asked for).
+     * Lyrion's origin for Material's page now; while there is none, or the last one failed ([failed]), the next decision
+     * is waited for, up to [waitMs]. Null: none came.
+     */
+    fun awaitBase(waitMs: Long): String? {
+        val end = System.currentTimeMillis() + waitMs
+        var asked = false
+        synchronized(decided) {
+            while (true) {
+                val b = current.base
+                if (b != null && decisions > failedAt) return b
+                if (!asked) { asked = true; app?.let { look(it) } }
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) return null
+                decided.wait(left)
+            }
+        }
+    }
+
+    /** Lyrion didn't answer Material's page at [base]: looked at again, and the page waits for that look. */
+    fun failed(base: String) {
+        synchronized(decided) { if (current.base == base) failedAt = decisions }
+        PageLog.event("page: Lyrion didn't answer at $base")
+        app?.let { look(it) }
+    }
+
+    /**
+     * Decide afresh. Blocking: a few seconds at most at home, longer while the engine joins away (given up once [stale]
+     * says a newer look was asked for).
      */
     @Synchronized
     fun resolve(c: Context, stale: () -> Boolean = { false }): Result {
         watch(c)
         val home = Store.home(c)
-        val knock = if (home != null) Lyrion.knock(home) else Login.Knock.NONE
+        val (wifi, vpn) = networks(c)
+        var knock = Login.Knock.NONE
+        if (home != null && Away.askHome(wifi != null, vpn)) {
+            val tries = Away.knocks(current.way == Away.Way.HOME, wifi != null)
+            for (i in 0 until tries) {
+                if (stale()) break
+                knock = Lyrion.knock(home, 2_500, wifi)
+                if (knock != Login.Knock.NONE) break
+                if (i < tries - 1) Thread.sleep(Away.MISS_GAP_MS)
+            }
+        }
         // Lyrion at home asks for its password: it is here, so not away; the person types it in Settings → Lyrion.
         if (knock == Login.Knock.LOGIN) return set(c, Result(Away.Way.NONE, null, LOGIN_WHY))
         if (knock == Login.Knock.ANSWERS) {
@@ -91,22 +151,40 @@ object Reach {
         return set(c, Result(Away.Way.NONE, null, why))
     }
 
+    /** The phone's Wi-Fi or Ethernet network, if it has one (not a VPN), and whether a VPN is up (Mallard's wifi(), vpn()). */
+    private fun networks(c: Context): Pair<Network?, Boolean> {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return null to false
+        var wifi: Network? = null
+        var vpn = false
+        @Suppress("DEPRECATION") for (n in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(n) ?: continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) { vpn = true; continue }
+            if (wifi == null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) wifi = n
+        }
+        return wifi to vpn
+    }
+
+    private fun warmWanted(c: Context) =
+        Away.warm(PhoneEngine.signedIn(c), Away.target(Store.tailnet(c)), onScreen, PhoneService.playing)
+
     private fun set(c: Context, r: Result): Result {
+        if (r.way != current.way || r.base != current.base) PageLog.event("way: ${r.way}${r.base?.let { " $it" } ?: ""}${r.why.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: ""}")
         current = r
         synchronized(this) {
             lease?.cancel(false)
             lease = null
-            if (r.way == Away.Way.AWAY) {
-                PhoneEngine.keep(Away.LEASE_S)
+            if (r.way == Away.Way.AWAY || (r.way == Away.Way.HOME && warmWanted(c))) {
+                if (r.way == Away.Way.AWAY) PhoneEngine.keep(Away.LEASE_S)
                 lease = timer.scheduleWithFixedDelay({ PhoneEngine.keep(Away.LEASE_S) }, Away.RENEW_MS, Away.RENEW_MS, TimeUnit.MILLISECONDS)
-            } else if (PhoneEngine.alive()) PhoneEngine.keep(0)   // home again: the engine may stop itself once unused
+            } else if (PhoneEngine.alive()) PhoneEngine.keep(0)   // not wanted: the engine may stop itself once unused
         }
+        synchronized(decided) { decisions++; decided.notifyAll() }
         return r
     }
 
     /**
      * A network change: the engine told the phone's interfaces (it can't list them itself), and the way looked at again
-     * (Mallard's timings: soon after a network comes, sooner after one goes).
+     * (Mallard's timings: soon after a network comes or changes kind, sooner after one goes).
      */
     @Synchronized
     private fun watch(c: Context) {
@@ -115,8 +193,17 @@ object Reach {
         val app = c.applicationContext
         runCatching {
             app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 1_500) }
-                override fun onLost(network: Network) { timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 300) }
+                override fun onAvailable(network: Network) { PageLog.event("network: one came"); timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 1_500) }
+                override fun onLost(network: Network) { PageLog.event("network: one went"); timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 300) }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    val kind = listOf(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.TRANSPORT_ETHERNET,
+                        NetworkCapabilities.TRANSPORT_VPN).filter { caps.hasTransport(it) }.joinToString() +
+                        (if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) " ok" else "")
+                    if (kind == lastNet) return   // signal strength and the like: nothing to look at
+                    lastNet = kind
+                    timer.execute { PhoneEngine.sendInterfaces() }
+                    lookIn(app, 1_500)
+                }
             })
         }
     }

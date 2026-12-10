@@ -25,7 +25,8 @@ import com.musicd.material.core.Server
 /**
  * Material in the app's own window. The way to Lyrion (Reach: home, or away over Tailscale) is decided off the main
  * thread each time the app comes forward and whenever the phone's network changes (Reach.look); Material is loaded
- * again only when that way changed. Decisions arrive in the order they were made, so the newest always wins. Material's menu gains
+ * once, from PageServer, whose requests follow the way, so a new way never reloads or covers it. Decisions arrive in
+ * the order they were made, so the newest always wins. Material's menu gains
  * the app's Settings and Quit (its appSettings and appQuit links, caught here, never loaded); a page that isn't
  * Lyrion's opens in the browser. While there is no way, the app says why (Overlay), in the skin's look.
  */
@@ -34,7 +35,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var cover: ComposeView
     private lateinit var topBar: View
     private lateinit var bottomBar: View
-    private val loadedFor = mutableStateOf<String?>(null)
+    private val loadedFor = mutableStateOf<String?>(null)   // the page's address once Material is loaded
+    private var loadedHome: String? = null                   // the Lyrion it was loaded for
     private val state = mutableStateOf<Overlay.State>(Overlay.State.Finding)
     private val decided: (Reach.Result) -> Unit = { r -> runOnUiThread { if (!isDestroyed) apply(r) } }
     private var loginTried = false             // the kept password was given for this page (main thread's own)
@@ -85,11 +87,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Reach.onScreen = true
         AppUpdate.resumed(this)
         refresh()
     }
 
     override fun onPause() {
+        Reach.onScreen = false
         AppUpdate.paused()
         super.onPause()
     }
@@ -100,13 +104,26 @@ class MainActivity : ComponentActivity() {
         Reach.look(this)
     }
 
-    /** A decision: Material (re)loaded when the way changed, or why there is none. Main thread. */
+    /**
+     * A decision. Material is loaded once, from the app's own address for it (PageServer: the proxy follows the way), so a
+     * new way changes nothing on screen: the page keeps what it shows while its requests wait for the way (owner,
+     * 10 Dec: "retain the UI and not show it's lost the connection"). The app covers it only before it first loads (or
+     * when Lyrion asks for its password); a different Lyrion chosen in Settings loads it afresh. Main thread.
+     */
     private fun apply(r: Reach.Result) {
         val base = r.base
-        if (base == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE; return }
+        if (base == null) {
+            if (loadedFor.value == null) { state.value = Overlay.State.NoWay(r.why, Store.home(this) == null); cover.visibility = View.VISIBLE }
+            return
+        }
         state.value = Overlay.State.Ready(r.way)
         cover.visibility = View.GONE   // Material's own, every touch
-        if (loadedFor.value != base) { loadedFor.value = base; loginTried = false; loginRefused = false; web.loadUrl(Server.materialUrl(base)) }
+        val home = Store.home(this)
+        if (loadedFor.value == null || home != loadedHome) {
+            val page = PageServer.proxy().origin
+            loadedFor.value = page; loadedHome = home; loginTried = false; loginRefused = false
+            web.loadUrl(Server.materialUrl(page))
+        }
         if (Store.phoneOn(this)) PhoneService.start(this)
     }
 

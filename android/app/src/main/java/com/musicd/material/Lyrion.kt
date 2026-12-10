@@ -1,6 +1,7 @@
 package com.musicd.material
 
 import android.content.Context
+import android.net.Network
 import android.net.wifi.WifiManager
 import com.musicd.material.core.Discovery
 import com.musicd.material.core.Login
@@ -24,15 +25,15 @@ object Lyrion {
     @Volatile var login: String? = null
 
     /** A connection to Lyrion at [base], carrying its password when it has one. */
-    fun open(base: String, path: String, timeoutMs: Int): HttpURLConnection =
-        (URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection).apply {
+    fun open(base: String, path: String, timeoutMs: Int, net: Network? = null): HttpURLConnection =
+        URL(base.trimEnd('/') + path).let { u -> (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection }.apply {
             connectTimeout = minOf(timeoutMs, 5_000); readTimeout = timeoutMs
             login?.let { setRequestProperty("Authorization", it) }
         }
 
     /** One call: the answer as JSON, or [Failed] with the plugin's own words when it says no. */
-    fun call(base: String, method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 15_000): JSONObject {
-        val c = open(base, path, timeoutMs)
+    fun call(base: String, method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 15_000, net: Network? = null): JSONObject {
+        val c = open(base, path, timeoutMs, net)
         c.requestMethod = method
         c.setRequestProperty("Accept", "application/json")
         if (body != null) {
@@ -70,9 +71,12 @@ object Lyrion {
         } finally { c.disconnect() }
     }
 
-    /** Whether Lyrion with this plugin answers at [base] within [timeoutMs], asks for its password, or neither. */
-    fun knock(base: String, timeoutMs: Int = 2_500): Login.Knock = try {
-        Login.knock(200, get(base, "/musicd/api/ping", timeoutMs).optBoolean("ok"))
+    /**
+     * Whether Lyrion with this plugin answers at [base] within [timeoutMs], asks for its password, or neither; over [net]
+     * when given (home's address asked over Wi-Fi itself, whatever Android's default network is).
+     */
+    fun knock(base: String, timeoutMs: Int = 2_500, net: Network? = null): Login.Knock = try {
+        Login.knock(200, call(base, "GET", "/musicd/api/ping", null, timeoutMs, net).optBoolean("ok"))
     } catch (e: Failed) { Login.knock(e.code, false) } catch (_: Exception) { Login.Knock.NONE }
 
     fun answers(base: String, timeoutMs: Int = 2_500): Boolean = knock(base, timeoutMs) == Login.Knock.ANSWERS

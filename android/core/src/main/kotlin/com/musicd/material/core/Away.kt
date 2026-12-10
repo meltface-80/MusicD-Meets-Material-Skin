@@ -45,6 +45,26 @@ object Away {
         else -> "Lyrion can't be reached over Tailscale right now."
     }
 
+    /** Home's misses in a row before the phone counts as away: at home on Wi-Fi, three (a blip isn't leaving); else one. */
+    const val HOME_MISSES = 3
+    const val MISS_GAP_MS = 1_000L
+
+    /**
+     * Whether home's address is worth asking (Mallard's Route): only over Wi-Fi or Ethernet, or a VPN that may lead
+     * home. On mobile data alone it can't answer, so the phone is away at once, not after a knock's wait.
+     */
+    fun askHome(onWifi: Boolean, onVpn: Boolean): Boolean = onWifi || onVpn
+
+    /** How many knocks on home before deciding it doesn't answer: [HOME_MISSES] when at home on Wi-Fi, else one. */
+    fun knocks(wasHome: Boolean, onWifi: Boolean): Int = if (wasHome && onWifi) HOME_MISSES else 1
+
+    /**
+     * Whether to keep Tailscale joined at home, ready (Mallard's warm standby): signed in, Lyrion's tailnet address
+     * known, and the app on screen or the phone playing. Leaving home is then a switch, not a join.
+     */
+    fun warm(signedIn: Boolean, target: String?, onScreen: Boolean, playing: Boolean): Boolean =
+        signedIn && target != null && (onScreen || playing)
+
     fun mayRestart(now: Long, last: Long): Boolean = last == 0L || now - last >= RESTART_MS
 
     /**

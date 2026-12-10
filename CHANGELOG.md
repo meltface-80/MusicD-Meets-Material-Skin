@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Fixed
+- Going from Wi-Fi to mobile data took a long while to notice, and Material was reloaded (or covered with "Finding
+  Lyrion") each time the way changed. As Mallard: on mobile data alone home isn't asked (it can't answer), so the phone
+  is away at once; over Wi-Fi home is asked over Wi-Fi itself, and at home three misses in a row are needed to count as
+  leaving; at home, while the app is on screen or the phone plays, Tailscale is joined ahead, so leaving is a switch.
+  Material is now loaded once, from an address of the app's own on the phone that passes each request on by whichever
+  way there is (home or Tailscale): a new way changes nothing on screen, and a request made while there is none waits
+  for it rather than failing. (Material's own settings start afresh once, as the page's address is new.)
+- Tapping Material's menus before its deferred script had loaded threw "storeClickOrTouchPos is not defined".
+
+### What's new
+- Settings → About → Save logs: the app's events (each way to Lyrion decided, a request Lyrion refused or couldn't
+  answer, the network changing) and the page's errors, as a text file in Downloads.
+
 ### Changed
 - Releases are published by merging a release request: `dist/release.json` names each release's tag, title, notes
   and files (checked against their SHA-256 by `tools/release/release.js`), and the Publish release workflow makes the

@@ -133,7 +133,7 @@ class PhoneService : Service() {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
-        .build().also { player = it }
+        .build().also { player = it; it.addListener(object : Player.Listener { override fun onIsPlayingChanged(on: Boolean) { playing = on } }) }
 
     private fun renderers() = object : DefaultRenderersFactory(this) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
@@ -187,10 +187,14 @@ class PhoneService : Service() {
         // Lyrion's player stopped (the plugin pauses it first if it plays), after everything else this thread was asked.
         if (id != null && base != null) work.execute { runCatching { Lyrion.post(base, "/musicd/api/phone/bye", JSONObject().put("player_id", id), 15_000) } }
         work.shutdown()
+        playing = false
         super.onDestroy()
     }
 
     companion object {
+        /** Whether the phone's player is playing now (Reach keeps Tailscale ready at home while it does). */
+        @Volatile var playing = false
+            private set
         private const val CHANNEL = "phone"
         private const val NOTIFICATION = 1
         const val ACTION_BUTTON = "button"

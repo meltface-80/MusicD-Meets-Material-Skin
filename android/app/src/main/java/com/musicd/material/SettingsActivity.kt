@@ -88,6 +88,9 @@ private fun About() {
         Item("Away from home", "Mallard's: the phone as a Lyrion player, over your own tailnet")
     }
     Note("The Tailscale engine is Mallard's musicdnet; Tailscale is a trademark of Tailscale Inc.")
+    val c = LocalContext.current
+    var saved by rememberSaveable { mutableStateOf<String?>(null) }
+    Card("Logs") { Item("Save logs", saved ?: "The app's events and the page's errors, as a text file in Downloads") { saved = PageLog.save(c) } }
     Card("Page errors") {
         if (PageLog.errors.isEmpty()) Item("None since the app started")
         PageLog.errors.asReversed().forEachIndexed { i, e -> if (i > 0) Rule(); Item(e) }
