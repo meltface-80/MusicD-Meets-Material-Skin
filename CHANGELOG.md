@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.9 (plugin 100.1.1.9, app 1.1.9) - 10 Dec 2026
 
 ### Fixed
 - 1.1.8's Listen Later entries didn't reach the app or a browser that had opened Material before: 1.1.8 changed
