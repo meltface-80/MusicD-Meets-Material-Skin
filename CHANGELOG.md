@@ -13,6 +13,9 @@
 - Tapping Material's menus before its deferred script had loaded threw "storeClickOrTouchPos is not defined".
 
 ### What's new
+- Away from home, Material lists only the phone's own player, as Mallard does: the zones at home can't be heard from
+  away, so they leave the list (and the phone's player is chosen); home again, they come back. In the app only
+  (`NativeReceiver.awayOnly`, `html/js/musicd-away.js`); a browser lists every player as before.
 - Settings → About → Save logs: the app's events (each way to Lyrion decided, a request Lyrion refused or couldn't
   answer, the network changing) and the page's errors, as a text file in Downloads.
 

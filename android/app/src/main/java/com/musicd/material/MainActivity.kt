@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var bottomBar: View
     private val loadedFor = mutableStateOf<String?>(null)   // the page's address once Material is loaded
     private var loadedHome: String? = null                   // the Lyrion it was loaded for
+    private var shownWay: com.musicd.material.core.Away.Way? = null   // the way Material's player list was made for
     private val state = mutableStateOf<Overlay.State>(Overlay.State.Finding)
     private val decided: (Reach.Result) -> Unit = { r -> runOnUiThread { if (!isDestroyed) apply(r) } }
     private var loginTried = false             // the kept password was given for this page (main thread's own)
@@ -51,7 +52,8 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             setBackgroundColor(getColor(R.color.bg))
-            addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors, { png, name -> Clipboard.copyCard(this@MainActivity, png, name) }), "NativeReceiver")
+            addJavascriptInterface(NativeReceiver({ _, _ -> }, ::colors, { png, name -> Clipboard.copyCard(this@MainActivity, png, name) },
+                awayOnly = { if (Reach.away && Store.phoneOn(this@MainActivity)) Store.playerId(this@MainActivity) else "" }), "NativeReceiver")
             webChromeClient = PageLog.client()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = intercept(request.url.toString())
@@ -118,6 +120,9 @@ class MainActivity : ComponentActivity() {
         }
         state.value = Overlay.State.Ready(r.way)
         cover.visibility = View.GONE   // Material's own, every touch
+        // Home or away now: Material lists its players again at once (away, only the phone's own: NativeReceiver.awayOnly).
+        if (r.way != shownWay && loadedFor.value != null) web.evaluateJavascript("try{bus.\$emit('refreshServerStatus')}catch(e){}", null)
+        shownWay = r.way
         val home = Store.home(this)
         if (loadedFor.value == null || home != loadedHome) {
             val page = PageServer.proxy().origin
