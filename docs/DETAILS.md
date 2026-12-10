@@ -14,6 +14,13 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
   and checks the Tailscale engine, then runs it; no Tailscale on the server) and signs the phone in (the same engine,
   inside the app; no VPN, no Tailscale app). When Lyrion doesn't answer at home, the app reaches it through the
   tailnet. Only your own devices get in, and only to Material and the app's routes: never Lyrion's settings pages.
+  Changing networks is quick (on mobile data alone the phone is away at once; at home Tailscale is kept ready while
+  the app is open or the phone plays) and Material stays on screen: the page is loaded once from an address of the
+  app's own, which passes each request on by whichever way there is. Away, Material lists only the phone's player.
+- **The queue goes with the phone** (Mallard's auto transfer). Settings → Queue: leaving home, the queue of the zone
+  that played last comes to the phone, ready to play from the same place (that zone optionally stopped); home again,
+  the phone's queue goes to a zone of your choice, ready to play, unless it is playing. The phone's own music is never
+  stopped.
 - **Tracks kept ahead, and playing on without a signal.** Settings → This phone → Tracks kept ahead (none, 3, 5, 10 or
   20; 5 unless chosen): Lyrion keeps the next tracks of its queue ready (the file, or its Opus made by a helper) and
   the phone fetches each whole into its own cache (1 to 8 GB, the least recently played going first), so they start at
@@ -33,6 +40,8 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
 - **Lyrion with a password** (Lyrion → Settings → Advanced → Security): type it in the app's Settings → Lyrion and
   every request carries it, Material's pages, the phone's player and its tracks, at home and away. It is kept on the
   phone only (never backed up) and given only to your own Lyrion.
+- **Logs.** Settings → About → Save logs writes the app's events (each way to Lyrion, the network changing, a queue
+  handed over, a request refused) and the page's errors to a text file in Downloads.
 
 The server half lives in `MaterialSkin/Away/` and serves the app at `/musicd/api/`; it sits beside Mallard's plugin
 without clashing (its phones are `02:4d:…`, its node `musicd-lyrion`). CI builds a debug APK on every push, with the
