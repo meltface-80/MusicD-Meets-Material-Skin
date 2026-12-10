@@ -134,4 +134,30 @@ class PageProxyTest {
         assertTrue(HttpHead.bodiless("HEAD", 200))
         assertTrue(HttpHead.bodiless("GET", 304))
     }
+
+    // 1.1.5 bound Android's getLoopbackAddress() (::1), and the page, loaded from 127.0.0.1, was refused.
+    @Test fun itListensOnTheVeryAddressThePageIsLoadedFrom() {
+        val p = start(Ways())
+        val u = java.net.URI(p.origin)
+        assertEquals("127.0.0.1", u.host)
+        Socket().use { it.connect(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), u.port), 2_000) }
+    }
+
+    @Test fun aBodyArrivingInPiecesIsReadWhole() {
+        val dribble = object : java.io.InputStream() {
+            val src = ByteArrayInputStream("abcdef".toByteArray())
+            override fun read() = src.read()
+            override fun read(b: ByteArray, off: Int, len: Int) = src.read(b, off, minOf(len, 1))   // a byte at a time
+        }
+        assertEquals("abcde", String(HttpHead.readBody(dribble, 5)!!))
+        assertEquals(null, HttpHead.readBody(ByteArrayInputStream("ab".toByteArray()), 5))
+    }
+
+    // Core runs on phones from Android 8: Java's newer stream calls (Android 13 on) fail there at run time, not here.
+    @Test fun coreUsesNoJavaCallAndroidLacks() {
+        val banned = Regex("""\.(readNBytes|readAllBytes|transferTo)\(|getLoopbackAddress\(""")
+        val found = java.io.File("src/main/kotlin").walk().filter { it.extension == "kt" }
+            .flatMap { f -> f.readLines().filter { banned.containsMatchIn(it) && !it.trimStart().startsWith("//") }.map { "${f.name}: ${it.trim()}" } }.toList()
+        assertEquals(emptyList<String>(), found)
+    }
 }

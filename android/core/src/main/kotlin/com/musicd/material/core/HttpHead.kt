@@ -68,6 +68,21 @@ class HttpHead(val line: String, val headers: MutableList<Pair<String, String>>)
         }
 
         /** Whether a response to [method] with [status] has no body whatever its head says. */
+        /**
+         * A request's body of [n] bytes, however it arrives in pieces; null if the connection ends first. (Not Java's
+         * readNBytes: Android has it only from 13.)
+         */
+        fun readBody(input: InputStream, n: Int): ByteArray? {
+            val b = ByteArray(n)
+            var got = 0
+            while (got < n) {
+                val r = input.read(b, got, n - got)
+                if (r < 0) return null
+                got += r
+            }
+            return b
+        }
+
         fun bodiless(method: String, status: Int) = method.equals("HEAD", true) || status in 100..199 || status == 204 || status == 304
 
         /** The body after [h] copied from [input] to [out], exactly as framed: by length, by chunks, or to the end. */

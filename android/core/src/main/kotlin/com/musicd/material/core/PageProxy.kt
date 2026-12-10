@@ -32,12 +32,14 @@ class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -
         fun failed(base: String)
     }
 
+    // 127.0.0.1 itself, the address the page is loaded from: Android's getLoopbackAddress() is ::1, which the page's
+    // 127.0.0.1 never reaches (1.1.5: "net::ERR_CONNECTION_REFUSED").
     private val server = ServerSocket().apply {
         reuseAddress = true
-        bind(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 50)
+        bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), port), 50)
     }
     val port: Int = server.localPort
-    val origin = "http://127.0.0.1:${this.port}"
+    val origin = "http://$HOST:${this.port}"
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "page-proxy").apply { isDaemon = true } }
     @Volatile private var closed = false
 
@@ -60,7 +62,7 @@ class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -
         val req = HttpHead.read(input) ?: return
         val n = req.length
         if (req.chunked || n > MAX_BODY) return answer(out, 413, "The app passes on bodies of a known, small length only.")
-        val body = if (n > 0) input.readNBytes(n.toInt()) else ByteArray(0)
+        val body = if (n > 0) HttpHead.readBody(input, n.toInt()) ?: return else ByteArray(0)
         val method = req.first
         val again = method.equals("GET", true) || method.equals("HEAD", true)
         for (attempt in 0 until TRIES) {
@@ -114,6 +116,7 @@ class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -
     companion object {
         /** The fixed port, so the page's own storage (Material's settings) stays with it from one start to the next. */
         const val PORT = 34392
+        const val HOST = "127.0.0.1"
         const val WAIT_MS = 25_000L
         const val TRIES = 3
         const val CONNECT_MS = 4_000
