@@ -1,25 +1,25 @@
 {
   "releases": [
     {
-      "tag": "app-v1.1.9",
-      "title": "Android app 1.1.9",
-      "notes": "dist/notes/app-1.1.9.md",
+      "tag": "app-v1.1.10",
+      "title": "Android app 1.1.10",
+      "notes": "dist/notes/app-1.1.10.md",
       "files": [
         {
-          "path": "dist/MusicD-Material-1.1.9.apk",
-          "sha256": "82716cd20c9a729223d1a706967db3444949e9ece6a451c005fa62a72803c6d4"
+          "path": "dist/MusicD-Material-1.1.10.apk",
+          "sha256": "367b648c3266521a7f686cf4d82d7058a6542ecb7ba1a764188ca1f613d1ecbf"
         }
       ],
       "latest": false
     },
     {
-      "tag": "v100.1.1.9",
-      "title": "Plugin 100.1.1.9",
-      "notes": "dist/notes/plugin-100.1.1.9.md",
+      "tag": "v100.1.1.10",
+      "title": "Plugin 100.1.1.10",
+      "notes": "dist/notes/plugin-100.1.1.10.md",
       "files": [
         {
-          "path": "dist/MusicD-meets-Material-v100.1.1.9.zip",
-          "sha256": "6cd50d83019c539dbeef1dda340f45dc9c562d596153007c1679e936d508265c"
+          "path": "dist/MusicD-meets-Material-v100.1.1.10.zip",
+          "sha256": "ca58558942e99f44f9cfc0dc89d7c4359613cf57a86b3283fb7fad63a8de5205"
         }
       ],
       "latest": true
