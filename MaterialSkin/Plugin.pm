@@ -343,7 +343,7 @@ sub initPlugin {
         Slim::Utils::Timers::setTimer(undef, Time::HiRes::time() + 15, \&_checkUpdates);
     }
     Slim::Control::Request::subscribe(\&_playQueueCleared, [['playlist'], ['clear']]);
-    eval { require Plugins::MaterialSkin::Away; Plugins::MaterialSkin::Away::init(); 1 } or $log->error("MusicD away from home didn't start: $@");   # MusicD: Away.pm
+    for my $m ('Actions', 'Away') { eval { require "Plugins/MaterialSkin/$m.pm"; "Plugins::MaterialSkin::$m"->can('init')->(); 1 } or $log->error("MusicD $m didn't start: $@") }   # MusicD: Actions.pm, Away.pm
 }
 
 sub shutdownPlugin {
