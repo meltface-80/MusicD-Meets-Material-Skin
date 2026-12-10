@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The app's start screen (while it finds Lyrion, and the welcome on first run) shows the MusicD logo, the duck's head
+  centred over the name and its wave, in place of the plain name.
+
 ## 1.1.10 (plugin 100.1.1.10, app 1.1.10) - 10 Dec 2026
 
 ### Fixed
