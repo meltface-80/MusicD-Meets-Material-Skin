@@ -58,8 +58,11 @@ run's artifact (no tag, no GitHub release). To build it yourself, set `MUSICD_KE
 the other three, then `cd android && ./gradlew :app:assembleRelease`; without them the build is left unsigned.
 Every update must be signed with the same key: Android won't install one signed with another over it.
 
-Only when the owner asks, the version goes on GitHub's Releases page too: the tag `v<version>` on `main`'s release
-commit, with the signed `MusicD-Material-<version>.apk` and the plugin's zip attached. Nothing makes one by itself.
+Only when the owner asks, the version goes on GitHub's Releases page too. A pull request of its own writes
+`dist/release.json`: each release's tag (the plugin's `v100.x.y.z`, the app's `app-vx.y.z`), title, notes (in
+`dist/notes/`) and files with their SHA-256 (the plugin's zip; the signed `MusicD-Material-<version>.apk`, kept in
+`dist/`), and which one is marked latest (the plugin). `node tools/release/release.js check` checks it. Merging it to
+`main` runs **Publish release**, which makes each missing release on the merged commit, in order. Nothing else makes one.
 The app's Settings → App update reads these releases (any published, non-pre-release one) for the newest APK named
 exactly `MusicD-Material-x.y.z.apk`, and checks the download against the SHA-256 GitHub gives for it.
 

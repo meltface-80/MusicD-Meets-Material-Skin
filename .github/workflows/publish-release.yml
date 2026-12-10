@@ -1,0 +1,48 @@
+name: Publish release
+
+# The GitHub releases (and their tags) the release request names, ONLY when a merge to main changes it: the owner asks
+# for a release, `dist/release.json` is written for it in a pull request of its own, and merging that publishes it
+# (CLAUDE.md, "Tags and releases"). Never on an ordinary commit. Each release is made on the merged commit, in the order
+# listed, with its files attached; one whose tag already exists is left alone, so running it again (Run workflow) only
+# makes what is missing. The files are checked against the request's sha256 first (tools/release/release.js).
+on:
+  push:
+    branches: [main]
+    paths: [dist/release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: The request checks out
+        run: node tools/release/release.js check
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          n=$(jq '.releases | length' dist/release.json)
+          for i in $(seq 0 $((n - 1))); do
+            r=$(jq -c ".releases[$i]" dist/release.json)
+            tag=$(jq -r .tag <<<"$r")
+            if gh release view "$tag" >/dev/null 2>&1; then echo "$tag: already published"; continue; fi
+            mapfile -t files < <(jq -r '.files[].path' <<<"$r")
+            gh release create "$tag" "${files[@]}" --target "$GITHUB_SHA" \
+              --title "$(jq -r .title <<<"$r")" --notes-file "$(jq -r .notes <<<"$r")" \
+              --latest="$(jq -r .latest <<<"$r")"
+            echo "$tag: published"
+          done

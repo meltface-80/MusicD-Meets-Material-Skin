@@ -21,6 +21,12 @@ avoid bloat: no accidental tags, no automatic releases, no cluttered history.
 
 - Never auto-tag. No workflow, hook or script creates a tag or GitHub release
   on an ordinary commit or merge.
+- When the owner asks for a release: write `dist/release.json` (tags, titles,
+  notes in `dist/notes/`, files with their sha256, one marked latest) in a pull
+  request of its own; merging it to `main` is what publishes (the Publish
+  release workflow). `node tools/release/release.js check` must pass. The
+  signed APK sits in `dist/` beside the plugin's zip; the previous one is
+  removed when the next goes in.
 - A plugin release is `MaterialSkin/install.xml`'s version (keep the `100.`
   prefix, docs/DETAILS.md explains why), then `python3 build.py`, committing
   `MaterialSkin/`, `dist/` and `repo.xml` together.
