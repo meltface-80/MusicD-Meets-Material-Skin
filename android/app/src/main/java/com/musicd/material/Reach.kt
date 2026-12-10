@@ -50,6 +50,8 @@ object Reach {
     private var soon: ScheduledFuture<*>? = null   // the look a network change asked for (one at a time)
     private var soonAt = 0L
     private var lastNet = ""                       // the default network's kind, last seen
+    @Volatile private var onWifi = false           // on Wi-Fi at the last look
+    @Volatile private var homeTries = 0            // home asked again on this Wi-Fi (a network change starts it again)
     private val listeners = CopyOnWriteArrayList<(Result) -> Unit>()
 
     // Decisions counted, so Material's page can wait for the next one after its way failed (PageProxy.Way).
@@ -72,8 +74,9 @@ object Reach {
             looks.execute {
                 val mine = turns.begin()
                 val stale = { turns.stale(mine) }
-                val r = resolve(a, stale)
+                val r = resolve(a, stale) ?: return@execute   // overtaken: the newer look decides
                 for (l in listeners) runCatching { l(r) }
+                homeWatch(a, r)
                 if (r.way == Away.Way.HOME && warmWanted(a) && !stale()) {
                     val ok = PhoneEngine.connect(a, Away.target(Store.tailnet(a))!!, stale)
                     PageLog.event(if (ok) "Tailscale ready at home" else "Tailscale not ready at home yet")
@@ -122,20 +125,23 @@ object Reach {
      * says a newer look was asked for).
      */
     @Synchronized
-    fun resolve(c: Context, stale: () -> Boolean = { false }): Result {
+    fun resolve(c: Context, stale: () -> Boolean = { false }): Result? {
         watch(c)
         val home = Store.home(c)
         val (wifi, vpn) = networks(c)
+        onWifi = wifi != null
         var knock = Login.Knock.NONE
         if (home != null && Away.askHome(wifi != null, vpn)) {
             val tries = Away.knocks(current.way == Away.Way.HOME, wifi != null)
             for (i in 0 until tries) {
-                if (stale()) break
+                if (stale()) return null
                 knock = Lyrion.knock(home, 2_500, wifi)
                 if (knock != Login.Knock.NONE) break
                 if (i < tries - 1) Thread.sleep(Away.MISS_GAP_MS)
             }
+            if (knock == Login.Knock.NONE && wifi != null) PageLog.event("home: no answer over Wi-Fi at $home")
         }
+        if (stale()) return null
         // Lyrion at home asks for its password: it is here, so not away; the person types it in Settings → Lyrion.
         if (knock == Login.Knock.LOGIN) return set(c, Result(Away.Way.NONE, null, LOGIN_WHY))
         if (knock == Login.Knock.ANSWERS) {
@@ -147,8 +153,19 @@ object Reach {
         val target = Away.target(Store.tailnet(c))
         val signedIn = PhoneEngine.signedIn(c)
         if (Away.way(false, signedIn, target) == Away.Way.AWAY && PhoneEngine.connect(c, target!!, stale)) return set(c, Result(Away.Way.AWAY, Away.BASE))
+        if (stale()) return null   // the join given up for a newer look: not "no way", which would stall the page
         val why = if (home == null) "Choose your Lyrion in Settings." else Away.why(PhoneEngine.installed(c), signedIn, target)
         return set(c, Result(Away.Way.NONE, null, why))
+    }
+
+    /**
+     * On Wi-Fi and not home: home asked again in a while (Away.recheckMs), as a Wi-Fi just joined may not have carried
+     * the first knock; home, or off Wi-Fi, the count starts again. Only ever brings a look sooner (lookIn).
+     */
+    private fun homeWatch(c: Context, r: Result) {
+        val ms = if (r.way == Away.Way.HOME || !onWifi || Store.home(c) == null) null else Away.recheckMs(homeTries++)
+        if (ms == null) { if (r.way == Away.Way.HOME || !onWifi) homeTries = 0; return }
+        lookIn(c, ms)
     }
 
     /** The phone's Wi-Fi or Ethernet network, if it has one (not a VPN), and whether a VPN is up (Mallard's wifi(), vpn()). */
@@ -193,7 +210,7 @@ object Reach {
         val app = c.applicationContext
         runCatching {
             app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { PageLog.event("network: one came"); timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 1_500) }
+                override fun onAvailable(network: Network) { homeTries = 0; PageLog.event("network: one came"); timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 1_500) }
                 override fun onLost(network: Network) { PageLog.event("network: one went"); timer.execute { PhoneEngine.sendInterfaces() }; lookIn(app, 300) }
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     val kind = listOf(NetworkCapabilities.TRANSPORT_WIFI, NetworkCapabilities.TRANSPORT_CELLULAR, NetworkCapabilities.TRANSPORT_ETHERNET,

@@ -65,6 +65,20 @@ object Away {
     fun warm(signedIn: Boolean, target: String?, onScreen: Boolean, playing: Boolean): Boolean =
         signedIn && target != null && (onScreen || playing)
 
+    /**
+     * Home asked again while the phone is on Wi-Fi and not home (owner, 10 Dec: "mobile data to WiFi took ages for the
+     * home zones to appear again"): a Wi-Fi just joined may not carry the first knock. In [attempt] order: 3, 5, 10, 20
+     * and 30 s, then every minute; null once about a quarter of an hour has passed (a Wi-Fi that isn't home's: not
+     * knocked on for ever; the next network change starts again).
+     */
+    fun recheckMs(attempt: Int): Long? = when {
+        attempt < 0 -> null
+        attempt < RECHECK_S.size -> RECHECK_S[attempt] * 1000L
+        attempt < RECHECK_S.size + 13 -> 60_000L
+        else -> null
+    }
+    private val RECHECK_S = longArrayOf(3, 5, 10, 20, 30)
+
     fun mayRestart(now: Long, last: Long): Boolean = last == 0L || now - last >= RESTART_MS
 
     /**

@@ -76,4 +76,12 @@ class AwayTest {
         assertFalse(Away.warm(false, "100.64.0.2:3390", onScreen = true, playing = true))
         assertFalse(Away.warm(true, null, onScreen = true, playing = true))
     }
+
+    @Test fun homeIsAskedAgainOnWifiForAQuarterOfAnHour() {
+        assertEquals(listOf(3_000L, 5_000L, 10_000L, 20_000L, 30_000L, 60_000L), (0..5).map { Away.recheckMs(it) })
+        val all = generateSequence(0) { it + 1 }.map { Away.recheckMs(it) }.takeWhile { it != null }.toList()
+        assertEquals(18, all.size)
+        assertTrue(all.sumOf { it!! } in 13 * 60_000L..16 * 60_000L)
+        assertNull(Away.recheckMs(18))
+    }
 }
