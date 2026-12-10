@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- Releases are published by merging a release request: `dist/release.json` names each release's tag, title, notes
+  and files (checked against their SHA-256 by `tools/release/release.js`), and the Publish release workflow makes the
+  missing ones on the merged commit. The signed APK is kept in `dist/` beside the plugin's zip. First used for app
+  1.1.4 (`app-v1.1.4`) and plugin 100.1.1.4 (`v100.1.1.4`, marked latest).
+
 ## 1.1.4 (plugin 100.1.1.4, app 1.1.4) - 9 Dec 2026
 
 ### Fixed

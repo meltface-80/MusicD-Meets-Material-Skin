@@ -1,0 +1,18 @@
+{
+  "releases": [
+    {
+      "tag": "app-v1.1.4",
+      "title": "Android app 1.1.4",
+      "notes": "dist/notes/app-1.1.4.md",
+      "files": [{ "path": "dist/MusicD-Material-1.1.4.apk", "sha256": "e10bf81ccd4d5d9df90554b41deef3e02a7e2ed3fb45e0278a9ade2a8be0d703" }],
+      "latest": false
+    },
+    {
+      "tag": "v100.1.1.4",
+      "title": "Plugin 100.1.1.4",
+      "notes": "dist/notes/plugin-100.1.1.4.md",
+      "files": [{ "path": "dist/MusicD-meets-Material-v100.1.1.4.zip", "sha256": "8e82017337c785a6f59621d1ce307f05560f521c061107d782c9e483434279af" }],
+      "latest": true
+    }
+  ]
+}

@@ -7,7 +7,7 @@
     "lines": "node tools/quality/file-length.js",
     "perlsyntax": "node tools/quality/perl-syntax.js",
     "gates": "npm run --silent lines && npm run --silent perlsyntax",
-    "test": "node --test tools/quality/quality.test.js test/js/sharecard.test.js && python3 -m unittest discover -s test/py && prove -r -I test/perl/lib test/perl",
+    "test": "node --test tools/quality/quality.test.js tools/release/release.test.js test/js/sharecard.test.js && python3 -m unittest discover -s test/py && prove -r -I test/perl/lib test/perl",
     "check": "npm run --silent gates && npm test"
   }
 }
