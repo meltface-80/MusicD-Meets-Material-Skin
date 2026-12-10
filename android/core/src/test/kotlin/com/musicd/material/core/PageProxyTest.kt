@@ -114,13 +114,17 @@ class PageProxyTest {
         assertTrue(ask(p, "POST /jsonrpc.js HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}").startsWith("HTTP/1.1 502"))
         Thread.sleep(200)
         assertEquals(1, dropping.seen.size)
+        assertEquals(0, ways.failures.get())   // Lyrion hung up: its own doing, the way isn't looked at again
     }
 
     @Test fun aPageLostOnTheWayIsAskedForAgain() {
-        val dropping = fake { _, _, _ -> }
-        val home = fake(ok("page"))
-        val p = start(Ways(dropping.base, home.base))
+        val n = AtomicInteger()
+        val page = ok("page")
+        val once = fake { h, b, s -> if (n.getAndIncrement() > 0) page(h, b, s) }   // hangs up on the first ask only
+        val ways = Ways(once.base)
+        val p = start(ways)
         assertTrue(ask(p, "GET /material/ HTTP/1.1\r\nHost: x\r\n\r\n").endsWith("page"))
+        assertEquals(0, ways.failures.get())
     }
 
     @Test fun headsAreReadAndFramedExactly() {

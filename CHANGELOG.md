@@ -12,6 +12,17 @@
   own media controls may browse it. (An app not from the Play Store shows in Android Auto once "Unknown sources" is on
   in Android Auto's developer settings.)
 
+### Fixed
+- Back home from mobile data, the home zones took ages to come back (owner, 10 Dec). The phone joining Wi-Fi asked
+  home once; a Wi-Fi only just joined may not carry that first knock, and nothing asked again, so the app stayed away
+  (over Tailscale, which works on any network) and kept the home zones hidden. On Wi-Fi and not home, home is now asked
+  again after 3, 5, 10, 20 and 30 seconds, then every minute (for a quarter of an hour on a Wi-Fi that isn't home's).
+- At home, Lyrion hanging up one of Material's requests (its live updates' long poll, superseded) was taken for the
+  network going: the way was looked at again, and a look overtaken by a newer one said "no way" on its way out, so the
+  page waited up to 10 seconds. Only a connection that can't be made says the way has gone now (a page request hung up
+  on is asked again), and an overtaken look says nothing: the newer one decides.
+- The log says when home didn't answer over Wi-Fi.
+
 ### Changed
 - CI lints the app (Android lint, errors fail the build), and the release routine runs it: 1.1.5's fault was one only
   an Android phone shows. Lint's other errors were fixed with it: the USB DAC's receiver registered through

@@ -86,7 +86,7 @@ class PhoneService : Service() {
 
     /** Hello to the plugin (finding Lyrion first if need be), then the relay started on the main thread. */
     private fun hello() {
-        val base = Reach.base ?: Reach.resolve(this).base
+        val base = Reach.base ?: Reach.resolve(this)?.base
         if (base == null) { main.postDelayed({ if (relay == null) work.execute { hello() } }, 15_000); return }
         val id = runCatching {
             Lyrion.post(base, "/musicd/api/phone/hello", JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this))

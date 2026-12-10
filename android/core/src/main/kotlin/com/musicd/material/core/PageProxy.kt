@@ -20,8 +20,9 @@ import java.util.concurrent.Executors
  * a lost server.
  *
  * One request per connection, both sides (Connection: close), its body copied exactly as framed, a long poll's answer
- * passed on as it comes. A request is sent again on a new way only when it can't have reached Lyrion (the connection
- * refused), or when it is a GET or HEAD, which asking twice can't harm.
+ * passed on as it comes. A request is sent again only when it can't have reached Lyrion (the connection refused: then
+ * on the next way), or when it is a GET or HEAD, which asking twice can't harm. Only a refused connection says the way
+ * has gone ([Way.failed]).
  */
 class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -> Unit = {}) {
     interface Way {
@@ -67,6 +68,8 @@ class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -
         val again = method.equals("GET", true) || method.equals("HEAD", true)
         for (attempt in 0 until TRIES) {
             val base = way.base(WAIT_MS) ?: return answer(out, 503, "Lyrion can't be reached right now.")
+            // Only a way that can't be connected is a way gone: Lyrion hanging up on a request (its long poll superseded,
+            // a restart) is Lyrion's answer, not the network's, and asking the way afresh for it stalled the page.
             val up = try { connect(base) } catch (e: IOException) { way.failed(base); continue }
             up.use {
                 val upIn = BufferedInputStream(up.getInputStream())
@@ -77,7 +80,6 @@ class PageProxy(private val way: Way, port: Int = 0, private val log: (String) -
                     o.flush()
                     HttpHead.read(upIn) ?: throw IOException("Lyrion closed without answering")
                 } catch (e: IOException) {
-                    way.failed(base)
                     null
                 }
                 if (head == null) {
