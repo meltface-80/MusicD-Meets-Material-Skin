@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.5 (plugin 100.1.1.5, app 1.1.5) - 10 Dec 2026
 
 ### Fixed
 - Going from Wi-Fi to mobile data took a long while to notice, and Material was reloaded (or covered with "Finding
