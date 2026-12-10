@@ -84,9 +84,11 @@ jobs:
             done
           fi
           if [ -f "$f" ]; then echo "OPUS_TARBALL=$f" >> "$GITHUB_ENV"; else echo "::warning::libopus couldn't be fetched ahead: CMake fetches it itself"; fi
-      - name: Build the app
+      # Android lint too: an API the phone's Android lacks, a missing opt-in, a car service's wiring (1.1.5 shipped a page
+      # address the phone refused, which only a phone shows).
+      - name: Build the app, and lint it
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
       # Kept for testing (a debug build: never published, CLAUDE.md "Tags and releases").
       - uses: actions/upload-artifact@v4
         with:

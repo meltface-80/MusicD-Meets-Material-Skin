@@ -104,8 +104,7 @@ object UsbDac {
             val f = IntentFilter().apply {
                 addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED); addAction(UsbManager.ACTION_USB_DEVICE_DETACHED); addAction(ACTION_PERMISSION)
             }
-            if (Build.VERSION.SDK_INT >= 33) c.applicationContext.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED)
-            else c.applicationContext.registerReceiver(receiver, f)
+            androidx.core.content.ContextCompat.registerReceiver(c.applicationContext, receiver, f, androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
             registered = true
         }
         refresh(c)

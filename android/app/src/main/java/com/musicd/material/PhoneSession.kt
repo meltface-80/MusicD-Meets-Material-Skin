@@ -33,6 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class PhoneSession(
     private val service: Service, private val playerId: String, private val notificationId: Int, private val channel: String,
+    /** The service's one session, for its whole life (Android Auto holds on to it: CarService). */
+    val session: MediaSession,
     /** Silence the phone's own player now (called on the main thread). */
     private val pauseHere: () -> Unit,
     /** A button for the phone's own player while it plays on by itself: play, pause, next, previous, seek (ms). Main thread. */
@@ -55,13 +57,13 @@ internal class PhoneSession(
     @Volatile var drawn: Notification? = null
         private set
 
-    val session: MediaSession = MediaSession(service, "MusicDMaterialPhone").apply {
+    init { session.apply {
         setCallback(Buttons(), draw)
         // The phone plays it itself: the volume keys and the lock screen's slider move the phone's media volume.
         setPlaybackToLocal(ANDROID)
         setPlaybackState(state(null))
         isActive = true
-    }
+    } }
 
     /**
      * The phone's sound went to a USB DAC ([usb] true) or back to Android: on the DAC, the volume keys and the lock
@@ -127,7 +129,10 @@ internal class PhoneSession(
         running = false
         draw.removeCallbacksAndMessages(null)
         asks.shutdownNow()
-        draw.post { runCatching { session.isActive = false; session.release() }; drawer.quitSafely() }
+        // The session is the service's, kept for the next PhoneSession: its buttons let go now, on the caller's thread,
+        // so a callback cleared late can't undo the next one's.
+        runCatching { session.setCallback(null) }
+        draw.post { drawer.quitSafely() }
     }
 
     /** Lyrion read once more, after everything asked before it. */
@@ -181,7 +186,8 @@ internal class PhoneSession(
     }
 
     private fun state(n: NowPlaying?): PlaybackState {
-        var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
+        var actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+            PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH
         if (n != null) {
             actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
             if (n.canNext) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
@@ -225,6 +231,8 @@ internal class PhoneSession(
         override fun onSkipToNext() = button("next")
         override fun onSkipToPrevious() = button("previous")
         override fun onSeekTo(pos: Long) = seek(pos)
+        override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) { if (mediaId != null) Car.play(service, mediaId) }
+        override fun onPlayFromSearch(query: String?, extras: android.os.Bundle?) = Car.search(service, query)
     }
 
     private companion object {

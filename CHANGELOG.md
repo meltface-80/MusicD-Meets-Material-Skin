@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+- Android Auto, as Mallard's but with what Material has: two tabs, kept short for the road. **Random** starts with
+  **Random album** (one tap: any album in your library, chosen as you tap it), then 20 of Material's Random Releases
+  with their covers, new each time you look; **Recently added** lists the 20 albums Lyrion added last. A tap plays the
+  album on this phone from its first track, and the car's controls are the phone's own (Lyrion's queue on the phone).
+  "Hey Google, play … on MusicD Material" plays the album it names, or with no name an album at random. It needs this
+  phone as a player (Settings → This phone); the car says so otherwise. Only Android Auto, the Google app and Android's
+  own media controls may browse it. (An app not from the Play Store shows in Android Auto once "Unknown sources" is on
+  in Android Auto's developer settings.)
+
+### Changed
+- CI lints the app (Android lint, errors fail the build), and the release routine runs it: 1.1.5's fault was one only
+  an Android phone shows. Lint's other errors were fixed with it: the USB DAC's receiver registered through
+  ContextCompat, and the phone's player's Media3 opt-in.
+
 ## 1.1.6 (plugin 100.1.1.6, app 1.1.6) - 10 Dec 2026
 
 ### Fixed

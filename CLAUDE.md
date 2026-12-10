@@ -51,7 +51,7 @@ update releases"):
    - the notes in `dist/notes/` and `dist/release.json`: the app's release
      (`app-v<version>`) first, then the plugin's (`v100.<version>`), marked
      latest; `node tools/release/release.js check` passes.
-3. `npm run check` and `cd android && ./gradlew :core:test :app:assembleRelease`
+3. `npm run check` and `cd android && ./gradlew :core:test :app:lintDebug :app:assembleRelease`
    green, then a pull request into `main` that you open, and merge yourself
    once its CI is green (squash).
 4. The merge runs **Publish release**: it waits for CI on the merged commit
@@ -70,7 +70,9 @@ update releases"):
 - **`npm run check` is green before every push**: the gates (`npm run gates`:
   file length) and the whole suite (`npm test`: Perl tests under `test/perl`,
   the tools' own tests). The Android `:core` tests run with
-  `cd android && ./gradlew :core:test`; CI runs all of it and builds the APK.
+  `cd android && ./gradlew :core:test :app:lintDebug` (lint errors fail it); CI runs all of it and builds the APK.
+  The tests run on a desktop JVM, which is not Android: what differs there (an API Android lacks below 13, the
+  loopback being `::1`) is caught by lint and by core's own tests, never assumed.
   The pre-commit hook (`.githooks/`, turned on by the SessionStart hook in
   `.claude/settings.json`) runs the gates. Never `--no-verify`.
 - **Files stay under 400 lines** (the watch line; 500 is the cap, 800 for
