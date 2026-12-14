@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Leaving home with tracks kept ahead as files, the phone plays those on from its cache, at full quality and with no
+  data, and the Opus comes only of tracks it doesn't hold: Lyrion no longer makes, and the phone no longer fetches, an
+  Opus of a track the phone already has, so the Opus is made as the files from home run out. Off Lyrion's subnet a
+  track the phone holds in any form plays from its cache, the file first; on it, only the file itself (bit-perfect).
+- The queue's handover (Settings → Queue) follows Lyrion's subnet, as the form does: leaving the subnet takes the last
+  zone's queue to the phone, even when Lyrion's home address still answers through a VPN, and coming back to it gives
+  the queue back.
+
 ## 1.1.12 (plugin 100.1.1.12, app 1.1.12) - 14 Dec 2026
 
 ### Fixed

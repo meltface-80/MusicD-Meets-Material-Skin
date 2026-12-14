@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * THE PHONE'S TRACKS FETCHED AHEAD (Mallard's PhoneAhead): asked of the plugin each time Lyrion moves on (the relay says
  * so), the next tracks in Lyrion's order are fetched whole into the phone's cache, nearest first, then room is made.
+ * Away, a track it holds in any form (a file fetched at home) isn't fetched again, nor made by the plugin, and is kept
+ * when room is made: the Opus comes only once the files from home have run out (owner, 14 Dec; CachePlan.playable).
  * NO RACES: one thread asks and fetches, one ask at a time, in order; an ask made while one waits to run is the same
  * ask; a newer ask ends an older run between tracks (part-way into one only when the form changed: Reach.form); what
  * the relay reads ([plan]) is one value, replaced whole.
@@ -47,7 +49,9 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
         val count = Store.aheadCount(c)
         val form = Reach.form(c)
         val now = current
-        val j = runCatching { Lyrion.get(base, PhoneStream.aheadPath(playerId, count, form), 20_000) }.getOrNull() ?: return
+        // What it holds already of the tracks last asked (the window moves on by one): the plugin doesn't make those.
+        val have = (plan.order + listOfNotNull(now)).filter { CachePlan.heldKey(it, form, cache::holds) != null }
+        val j = runCatching { Lyrion.get(base, PhoneStream.aheadPath(playerId, count, form, have), 20_000) }.getOrNull() ?: return
         val a = AheadAnswer.parse(j)
         val ids = a.ids
         plan = Plan(ids, now ?: a.playing, plan.names.filterKeys { it == now } + a.names)
@@ -57,13 +61,13 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
             val f = cache.coverFile(id) ?: continue
             if (!f.isFile) cache.fetchTo(base, "/music/$id/cover_${NowPlaying.COVER_PX}x${NowPlaying.COVER_PX}_o", f) { stopped }
         }
-        for (id in ids.distinct()) {
+        // Each one held in no form it may play (CachePlan.toFetch: away, a file from home plays on) fetched in [form].
+        for (id in CachePlan.toFetch(ids, form, cache::holds)) {
             if (gen.get() != mine || stopped) return
-            val key = CachePlan.key(id, form)
             // given up part-way once the form has changed (the phone left Lyrion's subnet): never the file over mobile data
-            if (!cache.holds(key)) cache.fetch(base, PhoneStream.filePath(id, form), key) { stopped || Reach.form(c) != form }
+            cache.fetch(base, PhoneStream.filePath(id, form), CachePlan.key(id, form)) { stopped || Reach.form(c) != form }
         }
-        cache.trim(Store.aheadGb(c) * 1024L * 1024L * 1024L, ids.map { CachePlan.key(it, form) }.toSet() + listOfNotNull(playing),
+        cache.trim(Store.aheadGb(c) * 1024L * 1024L * 1024L, CachePlan.keep(ids, form, cache::holds) + listOfNotNull(playing),
             (ids + listOfNotNull(a.playing)).toSet())
     }
 }

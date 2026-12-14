@@ -196,9 +196,8 @@ internal class PhoneRelay(
         }
     }
 
-    /** A track's cache key the phone holds whole, in any form (its own form first), or null. */
-    private fun held(id: String): String? = listOfNotNull(form(), "orig", "opus", "opus128", "opus96").distinct()
-        .map { CachePlan.key(id, it) }.firstOrNull { cache?.holds(it) == true }
+    /** A track's cache key the phone holds whole, in any form (the best first: the file), or null. Playing on by itself. */
+    private fun held(id: String): String? = CachePlan.FORMS.map { CachePlan.key(id, it) }.firstOrNull { cache?.holds(it) == true }
 
     /** Down, and the last item playing or played: the next of Lyrion's order the phone holds whole, played on. */
     private fun extend() {

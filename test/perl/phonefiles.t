@@ -196,4 +196,25 @@ subtest 'the kept Opus held to their size' => sub {
 	ok(-e "$dir/9.ogg.part", 'a file being made is never touched');
 };
 
+subtest 'what the phone holds already is not made' => sub {
+	@makes = ();
+	my $dir = $Plugins::MaterialSkin::Away::PhoneFiles::DIR;   # no Opus kept from the subtests before
+	opendir(my $dh, $dir); unlink map { "$dir/$_" } grep { !/^\./ } readdir $dh; closedir $dh;
+	$status{$PL}{playlist_loop} = [ map { $row->($_ - 1, $_) } 1 .. 6 ];
+	# Away, the phone holds tracks 2 and 4 as files from home (owner, 14 Dec): only 3 and 5 are made, in order.
+	my $got;
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 4, 256, sub { $got = shift }, ['2', '4', 'x']);
+	is_deeply([ map { $_->{id} } @$got ], [2, 3, 4, 5], 'all four told, in order (its plan for playing on)');
+	is(scalar @makes, 1, 'one making');
+	like($makes[0][2], qr{/3\.ogg$}, 'the first it lacks');
+	$made->(0, 1);
+	is(scalar @makes, 2, 'then the next');
+	like($makes[1][2], qr{/5\.ogg$}, 'it lacks 5 too');
+	$made->(1, 1);
+	is(scalar @makes, 2, 'nothing more');
+	# Lyrion moves on: the same holds, until the phone asks again.
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 4, 256, sub {}, []);
+	like($makes[2][2], qr{/2\.ogg$}, 'asked again holding none: made');
+};
+
 done_testing();

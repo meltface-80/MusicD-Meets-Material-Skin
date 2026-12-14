@@ -31,8 +31,21 @@ class AheadTest {
 
     @Test fun whatToFetch() {
         val held = setOf("t2:opus")
-        assertEquals(listOf("t3:opus", "t4:opus"), CachePlan.toFetch(listOf("2", "3", "3", "4"), "opus", held::contains))
-        assertEquals(listOf("t2:orig"), CachePlan.toFetch(listOf("2"), null, held::contains))
+        assertEquals(listOf("3", "4"), CachePlan.toFetch(listOf("2", "3", "3", "4"), "opus", held::contains))
+        assertEquals("on Lyrion's subnet, only the file will do", listOf("2"), CachePlan.toFetch(listOf("2"), null, held::contains))
+        // Away, a track held in any form isn't fetched again (owner, 14 Dec: the FLACs from home play on).
+        val home = setOf("t2:orig", "t3:opus", "t4:orig")
+        assertEquals(listOf("5"), CachePlan.toFetch(listOf("2", "3", "4", "5"), "opus96", home::contains))
+        assertEquals(setOf("t2:orig", "t3:opus", "t4:orig", "t5:opus96"), CachePlan.keep(listOf("2", "3", "4", "5"), "opus96", home::contains))
+        assertEquals(setOf("t2:orig", "t3:orig"), CachePlan.keep(listOf("2", "3"), null, home::contains))
+    }
+
+    @Test fun theFileFirstFromTheCache() {
+        val both = setOf("t42:orig", "t42:opus96", "t43:opus", "t43:opus128")
+        assertEquals("t42:orig", CachePlan.heldKey("42", "opus96", both::contains))
+        assertEquals("the best Opus held", "t43:opus", CachePlan.heldKey("43", "opus96", both::contains))
+        assertEquals("on Lyrion's subnet, an Opus held isn't played", null, CachePlan.heldKey("43", null, both::contains))
+        assertEquals("t42:orig", CachePlan.heldKey("42", null, both::contains))
     }
 
     @Test fun trimmedLeastRecentlyUsedFirstNeverWhatPlays() {
@@ -46,7 +59,9 @@ class AheadTest {
         val ready = add("""{"cmd":"add","seq":1,"track_id":"42","ready":true,"form":"opus128"}""")
         val notReady = add("""{"cmd":"add","seq":1,"track_id":"42","ready":false,"form":"opus128"}""")
         val none = add("""{"cmd":"add","seq":1}""")
-        assertEquals(TrackSource.Cache("t42:opus128"), TrackSource.of(ready, "opus", setOf("t42:opus128", "t42:opus")::contains))
+        assertEquals(TrackSource.Cache("t42:opus"), TrackSource.of(ready, "opus", setOf("t42:opus128", "t42:opus")::contains))
+        assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(ready, "opus96", setOf("t42:opus96", "t42:orig")::contains))
+        assertEquals("on Lyrion's subnet the Opus held isn't played", TrackSource.Bytes, TrackSource.of(notReady, null, setOf("t42:opus")::contains))
         assertEquals(TrackSource.Cache("t42:opus"), TrackSource.of(notReady, "opus", setOf("t42:opus")::contains))
         assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(notReady, "opus", setOf("t42:orig")::contains))
         assertEquals(TrackSource.ById("42", "opus128"), TrackSource.of(ready, "opus128", emptySet<String>()::contains))
@@ -104,6 +119,8 @@ class AheadTest {
     @Test fun thePaths() {
         assertEquals("/musicd/api/phone/ahead?player_id=02%3A4d%3A00%3A00%3A00%3A01&count=5&q=opus&kbps=128",
             PhoneStream.aheadPath("02:4d:00:00:00:01", 5, "opus128"))
+        assertEquals("/musicd/api/phone/ahead?player_id=p&count=10&q=opus&kbps=96&have=2,3",
+            PhoneStream.aheadPath("p", 10, "opus96", listOf("2", "3", "2", "../4")))
         assertEquals("/musicd/api/phone/file?id=42", PhoneStream.filePath("42", "orig"))
         assertEquals("/musicd/api/phone/file?id=42&q=opus", PhoneStream.filePath("42", "opus"))
         assertEquals(JSONObject().length(), 0)
