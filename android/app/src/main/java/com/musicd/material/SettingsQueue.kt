@@ -52,7 +52,7 @@ fun SettingsQueue() {
     Header("Queue", "Leaving home and coming back")
     if (!phone) Note("These work while this phone is a player of Lyrion's: Settings → This phone.")
     Card("Leaving home") {
-        Toggle("Take the queue with you", "The last zone that played: its queue on the phone, ready to play from the same place", out, phone) {
+        Toggle("Take the queue with you", "The last zone that played: its queue on the phone, ready to play from the same place. Not when the phone itself played last: its own queue goes on with it", out, phone) {
             out = it; Store.setQueueOut(c, it)
         }
         Rule()

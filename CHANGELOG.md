@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+- The phone is one zone, at home and away. Played on the phone at home, paused and taken out of the house, leaving home
+  put the last other zone's queue (a WiiM's, say) over the phone's own, stopped, and Play then failed to start the
+  track. The phone's own player now counts as the last zone that played while it is at home (never while away, as in
+  Mallard): when it played last, leaving home takes nothing, its own queue stays on it and Play goes on with it. A queue
+  coming home still goes to a room, never to a phone (the last room that played, or the zone chosen in Settings → Queue).
+- Play on the phone after its network changed while paused: a track whose connection was lost is loaded again the new
+  way before it plays, instead of the Play doing nothing. A track the phone can't play is now written in the app's own
+  log too (Settings → About → Save logs), with the reason.
+
 ### Changed
 - Leaving home with tracks kept ahead as files, the phone plays those on from its cache, at full quality and with no
   data, and the Opus comes only of tracks it doesn't hold: Lyrion no longer makes, and the phone no longer fetches, an

@@ -86,7 +86,9 @@ internal class PhoneRelay(
         }
         override fun onPlayerError(error: PlaybackException) {
             val s = seq()
-            note("track #$s couldn't play (${error.errorCodeName}: ${error.cause?.message}); skipped")
+            val why = "track #$s couldn't play (${error.errorCodeName}: ${error.cause?.message})"
+            PageLog.event("player: $why")   // in the app's own log too: the one the owner can save and send
+            note("$why; skipped")
             report("failed", s, 0, false)
             if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare() }
         }
@@ -289,7 +291,12 @@ internal class PhoneRelay(
             }
             "stop" -> { player.stop(); player.clearMediaItems(); started.clear(); gainDb.clear(); forms.clear(); ids.clear(); keys.clear(); adds.clear(); alias = null }
             "pause" -> player.pause()
-            "resume" -> player.play()
+            "resume" -> {
+                // Left idle (its track's connection lost while paused, as the network changed): loaded again where it
+                // was, the new way (sources resolve Lyrion's address as they open), so Play plays.
+                if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare()
+                player.play()
+            }
             "say" -> onSay(c.text)
             "limit" -> { c.max?.let { volume.limit(it) }; pos() }
             "volume" -> {

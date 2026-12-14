@@ -21,7 +21,8 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
 - **The queue goes with the phone** (Mallard's auto transfer). Settings → Queue: leaving home (Lyrion's own subnet: a
   phone that reaches Lyrion through a VPN is away), the queue of the zone that played last comes to the phone, ready
   to play from the same place (that zone optionally stopped); home again, the phone's queue goes to a zone of your
-  choice, ready to play, unless it is playing. The phone's own music is never stopped.
+  choice, ready to play, unless it is playing. The phone's own music is never stopped. The phone is one zone, home and
+  away: when it was the zone that played last at home, leaving home takes nothing and its own queue goes on with it.
 - **Tracks kept ahead, and playing on without a signal.** Settings → This phone → Tracks kept ahead (none, 3, 5, 10 or
   20; 5 unless chosen): Lyrion keeps the next tracks of its queue ready (the file, or its Opus made by a helper) and
   the phone fetches each whole into its own cache (1 to 8 GB, the least recently played going first), so they start at
