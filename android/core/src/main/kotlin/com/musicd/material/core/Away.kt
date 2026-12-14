@@ -55,6 +55,24 @@ object Away {
      */
     fun askHome(onWifi: Boolean, onVpn: Boolean): Boolean = onWifi || onVpn
 
+    /**
+     * Whether the phone is on Lyrion's own subnet (owner, 14 Dec: "when not on the same subnet as Lyrion server then it's
+     * using the away from home feature. So if set to opus, then it does opus"): one of Lyrion's addresses [lyrion] inside
+     * one of the phone's Wi-Fi or Ethernet addresses [links] (each with its prefix length). Only there is a track the file
+     * itself; anywhere else, Lyrion reached through a VPN included, it comes in the form chosen for away.
+     */
+    fun sameSubnet(lyrion: List<ByteArray>, links: List<Pair<ByteArray, Int>>): Boolean =
+        lyrion.any { ip -> links.any { (net, prefix) -> inPrefix(ip, net, prefix) } }
+
+    private fun inPrefix(ip: ByteArray, net: ByteArray, prefix: Int): Boolean {
+        if (ip.size != net.size || prefix < 1 || prefix > ip.size * 8) return false
+        for (i in 0 until prefix / 8) if (ip[i] != net[i]) return false
+        val rest = prefix % 8
+        if (rest == 0) return true
+        val mask = (0xFF shl (8 - rest)) and 0xFF
+        return (ip[prefix / 8].toInt() and mask) == (net[prefix / 8].toInt() and mask)
+    }
+
     /** How many knocks on home before deciding it doesn't answer: [HOME_MISSES] when at home on Wi-Fi, else one. */
     fun knocks(wasHome: Boolean, onWifi: Boolean): Int = if (wasHome && onWifi) HOME_MISSES else 1
 

@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import com.musicd.material.core.Away
 import com.musicd.material.core.Looks
 import com.musicd.material.core.Login
+import com.musicd.material.core.PhoneStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -25,9 +26,14 @@ import java.util.concurrent.TimeUnit
  * THE NETWORK CHANGING is a fresh look: a moment after Android says so, coalesced (a pending look only ever comes
  * sooner), so a flurry is one look ([look]); whoever wants the answer listens ([listen]). A look asked for while one
  * runs makes the running one stale: its knocks and join give up at their next step.
+ *
+ * THE FORM A TRACK COMES IN is not the way (owner, 14 Dec: "when not on the same subnet as Lyrion server then it's using
+ * the away from home feature. So if set to opus, then it does opus"): the file itself only on Lyrion's own subnet
+ * ([Result.local]), else the form chosen for away ([form]) — Lyrion's home address answering through a VPN included.
  */
 object Reach {
-    data class Result(val way: Away.Way, val base: String?, val why: String = "")
+    /** [local]: the phone is on Lyrion's own subnet (its Wi-Fi or Ethernet network: Away.sameSubnet). */
+    data class Result(val way: Away.Way, val base: String?, val why: String = "", val local: Boolean = false)
 
     const val LOGIN_WHY = "Lyrion asks for its username and password. Type them in Settings → Lyrion."
 
@@ -37,6 +43,9 @@ object Reach {
     /** Where Lyrion is now: its base URL, or null when there is no way. */
     val base: String? get() = current.base
     val away: Boolean get() = current.way == Away.Way.AWAY
+
+    /** The form this phone's tracks come in now: the file itself (null) on Lyrion's subnet, else as Settings chose. */
+    fun form(c: Context): String? = PhoneStream.opus(!current.local, Store.quality(c))
 
     /** The app on screen (MainActivity): Tailscale is kept ready at home while it is, or while the phone plays. */
     @Volatile var onScreen = false
@@ -130,6 +139,9 @@ object Reach {
         val home = Store.home(c)
         val (wifi, vpn) = networks(c)
         onWifi = wifi != null
+        val local = wifi != null && home != null && onSubnet(c, wifi, home)
+        if (stale()) return null
+        val done = { r: Result -> set(c, r.copy(local = local)) }
         var knock = Login.Knock.NONE
         if (home != null && Away.askHome(wifi != null, vpn)) {
             val tries = Away.knocks(current.way == Away.Way.HOME, wifi != null)
@@ -143,20 +155,31 @@ object Reach {
         }
         if (stale()) return null
         // Lyrion at home asks for its password: it is here, so not away; the person types it in Settings → Lyrion.
-        if (knock == Login.Knock.LOGIN) return set(c, Result(Away.Way.NONE, null, LOGIN_WHY))
+        if (knock == Login.Knock.LOGIN) return done(Result(Away.Way.NONE, null, LOGIN_WHY))
         if (knock == Login.Knock.ANSWERS) {
             // Lyrion's tailnet address, kept for when home doesn't answer (the plugin says it once it has joined).
             runCatching { Lyrion.get(home!!, "/musicd/api/status", 4_000).text("tailscale").takeIf { it.isNotEmpty() } }
                 .getOrNull()?.let { Store.setTailnet(c, it) }
-            return set(c, Result(Away.Way.HOME, home))
+            return done(Result(Away.Way.HOME, home))
         }
         val target = Away.target(Store.tailnet(c))
         val signedIn = PhoneEngine.signedIn(c)
-        if (Away.way(false, signedIn, target) == Away.Way.AWAY && PhoneEngine.connect(c, target!!, stale)) return set(c, Result(Away.Way.AWAY, Away.BASE))
+        if (Away.way(false, signedIn, target) == Away.Way.AWAY && PhoneEngine.connect(c, target!!, stale)) return done(Result(Away.Way.AWAY, Away.BASE))
         if (stale()) return null   // the join given up for a newer look: not "no way", which would stall the page
         val why = if (home == null) "Choose your Lyrion in Settings." else Away.why(PhoneEngine.installed(c), signedIn, target)
-        return set(c, Result(Away.Way.NONE, null, why))
+        return done(Result(Away.Way.NONE, null, why))
     }
+
+    /**
+     * Whether this phone is on Lyrion's own subnet: Lyrion's home address ([home], resolved on [wifi]) inside one of the
+     * subnets of [wifi], the phone's Wi-Fi or Ethernet network. Blocking (a name's lookup); no when anything fails.
+     */
+    private fun onSubnet(c: Context, wifi: Network, home: String): Boolean = runCatching {
+        val host = java.net.URI(home).host?.removeSurrounding("[", "]")?.takeIf { it.isNotEmpty() } ?: return false
+        val links = c.getSystemService(ConnectivityManager::class.java)?.getLinkProperties(wifi)?.linkAddresses.orEmpty()
+            .map { it.address.address to it.prefixLength }
+        Away.sameSubnet(wifi.getAllByName(host).map { it.address }, links)
+    }.getOrDefault(false)
 
     /**
      * On Wi-Fi and not home: home asked again in a while (Away.recheckMs), as a Wi-Fi just joined may not have carried
@@ -185,7 +208,8 @@ object Reach {
         Away.warm(PhoneEngine.signedIn(c), Away.target(Store.tailnet(c)), onScreen, PhoneService.playing)
 
     private fun set(c: Context, r: Result): Result {
-        if (r.way != current.way || r.base != current.base) PageLog.event("way: ${r.way}${r.base?.let { " $it" } ?: ""}${r.why.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: ""}")
+        if (r.way != current.way || r.base != current.base || r.local != current.local)
+            PageLog.event("way: ${r.way}${r.base?.let { " $it" } ?: ""}${if (r.local) ", on Lyrion's subnet" else ", off Lyrion's subnet"}${r.why.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: ""}")
         current = r
         synchronized(this) {
             lease?.cancel(false)

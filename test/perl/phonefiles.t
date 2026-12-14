@@ -145,6 +145,22 @@ subtest 'identify' => sub {
 	is_deeply(\@said, [undef], 'a start named only in bytes: the player\'s bytes');
 };
 
+subtest 'a hello forgets the form asked before' => sub {
+	my @said;
+	$streaming = bless { track => $tracks{2}, seek => undef }, 'Song';
+	# Asked on Lyrion's subnet: the file. The phone says hello again, now away (owner, 14 Dec: 24/96 FLAC over mobile data).
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 2, 0, sub {});
+	Plugins::MaterialSkin::Away::PhoneFiles::forget($PL);
+	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, sub { @said = @_ });
+	is_deeply(\@said, [undef], 'nothing told by id: the player\'s bytes, in the form the phone asks them in');
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 2, 96, sub {});
+	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, sub { @said = @_ });
+	is($said[3], 'opus96', 'asked again: its new form');
+	Plugins::MaterialSkin::Away::PhoneFiles::forget(undef);
+	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, sub { @said = @_ });
+	is($said[3], 'opus96', 'no player named: nothing forgotten');
+};
+
 subtest 'at: Lyrion goes where the phone got to' => sub {
 	Slim::Utils::Timers::clear();
 	$status{$PL} = { mode => 'play', time => 3, playlist_loop => [ map { $row->($_ + 1, $_) } 2 .. 6 ] };   # 2 at index 3

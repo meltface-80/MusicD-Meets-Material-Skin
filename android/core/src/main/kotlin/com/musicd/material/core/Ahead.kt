@@ -82,11 +82,15 @@ sealed interface TrackSource {
         /**
          * [c]'s source: the cache when it holds the track whole — in the plugin's form, the phone's own ([mine]: null the
          * file), or the file itself, in that order — else the plugin's by id when it holds it whole, else the bytes.
+         * BY ID ALWAYS IN THE PHONE'S OWN FORM: the plugin's is the one the phone last asked ahead in, perhaps on another
+         * network (the file, asked at home, for a phone now away: 24/96 FLAC over mobile data, owner, 14 Dec). A track the
+         * plugin holds is no longer in Lyrion's stream (Relay.pm lets it go), so the phone's form is fetched by its id,
+         * made by the plugin if need be.
          */
         fun of(c: RelayCommand, mine: String?, held: (String) -> Boolean): TrackSource {
             val id = c.trackId?.takeIf(::okId) ?: return Bytes
             listOfNotNull(c.form, mine ?: "orig", "orig").distinct().map { CachePlan.key(id, it) }.firstOrNull(held)?.let { return Cache(it) }
-            return if (c.ready && okForm(c.form)) ById(id, c.form!!) else Bytes
+            return if (c.ready && okForm(c.form)) ById(id, mine ?: "orig") else Bytes
         }
     }
 }

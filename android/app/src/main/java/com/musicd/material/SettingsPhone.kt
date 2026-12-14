@@ -60,7 +60,8 @@ fun SettingsPhone() {
             }, onClick = { quality = v; Store.setQuality(c, v) })
         }
     }
-    Note("At home every track is bit-perfect. Opus uses far less data on mobile networks: about 9 MB a track at 256 kbps.")
+    Note("On Lyrion's own network (the same subnet) every track is bit-perfect. Anywhere else, Lyrion reached through a VPN " +
+        "included, each comes as chosen here. Opus uses far less data on mobile networks: about 9 MB a track at 256 kbps.")
     SettingsAhead()
     Card("Maximum volume") {
         Item("Never louder than", if (max >= 100f) "No maximum" else "${max.roundToInt()}%")

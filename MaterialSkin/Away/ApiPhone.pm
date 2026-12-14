@@ -38,6 +38,7 @@ sub _hello {
 	return $done->(400, { error => 'device_id required' }) unless Plugins::MaterialSkin::Away::Phones::okDevice($dev);
 	my $via = $Plugins::MaterialSkin::Away::Api::VIA;   # over the tailnet (Listener.pm): away from home
 	my $out = Plugins::MaterialSkin::Away::Phones::hello({ deviceId => $dev, name => $q->{name}, maxRate => $q->{max_rate}, ip => $via });
+	Plugins::MaterialSkin::Away::PhoneFiles::forget($out->{player_id});   # its form asked anew (PhoneFiles.pm)
 	$done->(200, { %$out, away => $via ? \1 : \0 });
 }
 

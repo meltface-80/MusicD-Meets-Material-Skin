@@ -8,6 +8,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AwayTest {
+    @Test fun lyrionsOwnSubnet() {
+        fun ip(s: String) = java.net.InetAddress.getByName(s).address
+        val home = listOf(ip("192.168.1.20") to 24, ip("fe80::1") to 64)
+        assertTrue(Away.sameSubnet(listOf(ip("192.168.1.10")), home))
+        assertTrue(Away.sameSubnet(listOf(ip("fe80::abcd")), home))
+        assertFalse("another subnet", Away.sameSubnet(listOf(ip("192.168.2.10")), home))
+        assertFalse("its tailnet address, through a VPN", Away.sameSubnet(listOf(ip("100.101.102.103")), home))
+        assertFalse("not on Wi-Fi or Ethernet", Away.sameSubnet(listOf(ip("192.168.1.10")), emptyList()))
+        assertFalse("no address for Lyrion", Away.sameSubnet(emptyList(), home))
+        assertTrue("a prefix inside a byte", Away.sameSubnet(listOf(ip("10.0.0.130")), listOf(ip("10.0.0.129") to 25)))
+        assertFalse("just outside it", Away.sameSubnet(listOf(ip("10.0.0.127")), listOf(ip("10.0.0.129") to 25)))
+        assertFalse("a prefix of 0 is no subnet", Away.sameSubnet(listOf(ip("8.8.8.8")), listOf(ip("192.168.1.20") to 0)))
+        assertTrue("any of its addresses", Away.sameSubnet(listOf(ip("100.1.1.1"), ip("192.168.1.30")), home))
+    }
+
     @Test fun targets() {
         assertEquals("100.64.1.2:3390", Away.target("http://100.64.1.2:3390/"))
         assertNull(Away.target("http://lyrion.tail1234.ts.net:3390"))   // the engine forwards to an address, not a name

@@ -49,9 +49,26 @@ class AheadTest {
         assertEquals(TrackSource.Cache("t42:opus128"), TrackSource.of(ready, "opus", setOf("t42:opus128", "t42:opus")::contains))
         assertEquals(TrackSource.Cache("t42:opus"), TrackSource.of(notReady, "opus", setOf("t42:opus")::contains))
         assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(notReady, "opus", setOf("t42:orig")::contains))
-        assertEquals(TrackSource.ById("42", "opus128"), TrackSource.of(ready, "opus", emptySet<String>()::contains))
+        assertEquals(TrackSource.ById("42", "opus128"), TrackSource.of(ready, "opus128", emptySet<String>()::contains))
         assertEquals(TrackSource.Bytes, TrackSource.of(notReady, "opus", emptySet<String>()::contains))
         assertEquals(TrackSource.Bytes, TrackSource.of(none, null, { true }))
+    }
+
+    @Test fun byIdAlwaysInThePhonesOwnForm() {
+        // The plugin still holds the form asked at home (the file) for a phone now away with Opus 96 (owner, 14 Dec:
+        // 24/96 FLAC over mobile data): the phone's Opus 96 is fetched by id, never the file.
+        val homeAsk = add("""{"cmd":"add","seq":1,"track_id":"42","ready":true,"form":"orig"}""")
+        val src = TrackSource.of(homeAsk, "opus96", emptySet<String>()::contains)
+        assertEquals(TrackSource.ById("42", "opus96"), src)
+        assertEquals("/musicd/api/phone/file?id=42&q=opus&kbps=96", PhoneStream.filePath("42", (src as TrackSource.ById).form))
+        // Another Opus than the phone's: the phone's.
+        val ready128 = add("""{"cmd":"add","seq":1,"track_id":"42","ready":true,"form":"opus128"}""")
+        assertEquals(TrackSource.ById("42", "opus"), TrackSource.of(ready128, "opus", emptySet<String>()::contains))
+        // Back on Lyrion's subnet, the plugin still on Opus: the file itself.
+        val awayAsk = add("""{"cmd":"add","seq":1,"track_id":"42","ready":true,"form":"opus96"}""")
+        assertEquals(TrackSource.ById("42", "orig"), TrackSource.of(awayAsk, null, emptySet<String>()::contains))
+        // What the phone holds whole is played from its cache, whatever its form: nothing fetched.
+        assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(homeAsk, "opus96", setOf("t42:orig")::contains))
     }
 
     @Test fun playingOnInLyrionsOrder() {

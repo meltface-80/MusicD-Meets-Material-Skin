@@ -27,7 +27,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.musicd.material.core.PhoneStream
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -55,14 +54,22 @@ class PhoneService : Service() {
     @Volatile private var usbSink: UsbAudioSink? = null
     private val onUsb: () -> Unit = { main.post { usbChanged() } }
     private var reachedVia: String? = null   // the main thread's own: the way the relay was last told of
-    /** The way to Lyrion changed (the network moved): the relay goes the new way at once; no relay yet, hello now. */
+    private var reachedLocal: Boolean? = null   // and whether it was on Lyrion's subnet then
+    /**
+     * The way to Lyrion changed (the network moved): the relay goes the new way at once; no relay yet, hello now. On or
+     * off Lyrion's subnet (Reach.form), the relay's tracks come in the new form from now on (PhoneRelay.reform).
+     */
     private val onReach: (Reach.Result) -> Unit = { r -> main.post { reached(r) } }
 
     private fun reached(r: Reach.Result) {
-        if (r.base == reachedVia) return
-        reachedVia = r.base
         val rl = relay
-        if (rl != null) rl.moved() else if (r.base != null) work.execute { hello() }   // a hello already due: begin() keeps one relay
+        val reform = r.local != reachedLocal
+        reachedLocal = r.local
+        if (r.base != reachedVia) {
+            reachedVia = r.base
+            if (rl != null) rl.moved() else if (r.base != null) work.execute { hello() }   // a hello already due: begin() keeps one relay
+        }
+        if (reform) rl?.reform()
     }
 
     /** The phone's one media session, for the service's life: the lock screen's, the notification's and the car's. */
@@ -107,7 +114,7 @@ class PhoneService : Service() {
             ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start(); it.soundOn(usbSink?.usb == true) }
         ahead?.stop()
         val a = PhoneAhead(this, id, cache).also { ahead = it }
-        val form = { PhoneStream.opus(Reach.away, Store.quality(this)) }
+        val form = { Reach.form(this) }
         relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
             onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a,
             playingOn = s::playingOn, inTouch = s::inTouch).also { it.start() }
