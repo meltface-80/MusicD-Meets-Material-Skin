@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 # The queue goes with the phone (Handover.pm): the window copied (100 before, 400 after), the last zone that played
-# (never a phone's), a copy that loads without playing at the same track and keeps the place for Play, and the take and
+# (a phone's own player at home, never away) and the last room (never a phone's), the phone one zone home and away
+# (played last at home, its queue stays its own), a copy that loads without playing at the same track and keeps the place for Play, and the take and
 # give guards (the phone playing, the zone playing: 409, stop_home). Run on stand-in players that note each command.
 use strict;
 use warnings;
@@ -40,7 +41,7 @@ package Fake {
 package Res { sub new { bless { r => $_[1] }, $_[0] } sub getResult { $_[0]{r}{ $_[1] } } }
 package main;
 
-my %players;
+my (%players, %away);
 { no warnings 'once';
 	*Plugins::MaterialSkin::Away::Phones::isPhonePlayer = sub { ($_[0] // '') =~ /^02:4d:/i ? 1 : 0 };
 	*Slim::Player::Client::getClient = sub { $players{ $_[0] // '' } };
@@ -48,6 +49,7 @@ my %players;
 	*Slim::Player::Source::playmode = sub { $_[0]{mode} };
 }
 require Plugins::MaterialSkin::Away::Handover;
+{ no warnings qw(once redefine); *Plugins::MaterialSkin::Away::Phones::away = sub { $away{ $_[0] // '' } ? 1 : 0 } }   # after Phones.pm's own
 my $H = 'Plugins::MaterialSkin::Away::Handover';
 
 # The window.
@@ -60,10 +62,19 @@ is_deeply([ $H->can('window')->(undef, 5) ], [0, 5, 0], 'no current track: from 
 my $PHONE = '02:4d:e4:fd:f8:c2';
 my $ZONE  = 'd8:9e:f3:87:a0:ad';
 my $DEN   = 'd8:9e:f3:87:a0:ae';
+my $prefs = preferences('plugin.musicd-away');
+$prefs->set('lastZone', $ZONE);
+is($H->can('lastRoom')->(), $ZONE, 'the last zone kept before 1.1.13 is the last room');
+$prefs->set('lastZone', '');
+$away{$PHONE} = 1;
 $H->can('played')->($PHONE);
-is($H->can('lastZone')->(), '', 'a phone playing is no zone');
+is($H->can('lastZone')->(), '', 'a phone playing away is no zone');
 $H->can('played')->($ZONE);
+$away{$PHONE} = 0;
 $H->can('played')->($PHONE);
+is($H->can('lastZone')->(), $PHONE, 'the phone playing at home is the last zone');
+is($H->can('lastRoom')->(), $ZONE, '…the last room is the last that played but a phone');
+$H->can('played')->($ZONE);
 is($H->can('lastZone')->(), $ZONE, 'the last zone that played is kept');
 
 # Taking the queue when leaving home.
@@ -112,6 +123,22 @@ $players{$ZONE}{queue} = [];
 ($code, $res) = call('_take', { player_id => $PHONE });
 ok($res->{none}, 'an empty zone: nothing taken');
 
+# One zone, home and away: the phone played last at home, paused, and left; its own queue goes on with it.
+fresh();
+$players{$PHONE}{queue} = [ 'file:///m/a.flac', 'file:///m/b.flac' ];
+$players{$PHONE}{mode} = 'pause';
+$H->can('played')->($ZONE);
+$H->can('played')->($PHONE);
+($code, $res) = call('_take', { player_id => $PHONE });
+ok($res->{none} && $res->{why} =~ /own queue/, 'the phone played last at home: nothing taken');
+is_deeply($players{$PHONE}{queue}, [ 'file:///m/a.flac', 'file:///m/b.flac' ], '…its own queue left as it was');
+ok(!$players{$PHONE}->did('stop') && !$players{$PHONE}->did('playlist clear'), '…not stopped, not cleared (Play goes on)');
+my $other = '02:4d:00:00:00:02';
+$players{$other} = Fake->new(id => $other, name => 'Other phone');
+($code, $res) = call('_take', { player_id => $other });
+ok($res->{ok} && $res->{room} eq $ZONE, 'another phone leaving takes the last room, never a phone\'s queue');
+$H->can('played')->($ZONE);
+
 # Giving it back at home.
 fresh();
 $players{$PHONE}{queue} = [ 'file:///m/a.flac', 'file:///m/b.flac' ];
@@ -126,10 +153,14 @@ is($players{$DEN}{cur}, 1, '…at the same track, not playing');
 $players{$ZONE}{mode} = 'stop';
 ($code, $res) = call('_give', { player_id => $PHONE, home_zone => $PHONE });
 ok($res->{ok} && $res->{room} eq $ZONE, 'a phone is never a home zone: the last zone instead');
+$H->can('played')->($PHONE);
+$players{$ZONE}{queue} = [];
+($code, $res) = call('_give', { player_id => $PHONE });
+ok($res->{ok} && $res->{room} eq $ZONE, 'the phone played last at home: its queue comes home to the last room');
 
 # The zones for Settings.
 ($code, $res) = call('_zones', {});
 is_deeply([ map { $_->{name} } @{ $res->{zones} } ], ['Den', 'Kitchen'], 'zones: the players but phones, by name');
-is($res->{last}, $ZONE, '…and the last that played');
+is($res->{last}, $ZONE, '…and the last room that played (the phone played after it)');
 
 done_testing();

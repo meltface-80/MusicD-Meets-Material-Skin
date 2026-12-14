@@ -6,15 +6,20 @@ package Plugins::MaterialSkin::Away::Handover;
 #   POST /musicd/api/phone/take {player_id, stop_home} → {ok, count, start, room, name} | {none, why}
 #        leaving home: the queue of the LAST ZONE THAT PLAYED, on the phone's player, at the same track, NOT PLAYING
 #        (Play goes on from the same place in it); with stop_home, that zone is then stopped and its queue cleared.
-#        Not while the phone's own player plays (its music is its own).
+#        Not while the phone's own player plays, nor when it was the last zone that played (its music is its own).
 #   POST /musicd/api/phone/give {player_id, home_zone} → {ok, count, start, room, name} | {none, why} | 409 {playing}
 #        home again: the phone's queue on [home_zone] (else the last zone that played), NOT PLAYING, from the same
 #        place; a zone playing now is left to it (someone is listening).
 #   GET  /musicd/api/phone/zones → {zones: [{id, name}], last}: the players a queue can go to (not phones'), for Settings.
 # The switches are the app's (its Settings): it asks only when they are on. Up to 100 tracks before the current one and
 # 400 after, in Lyrion's play order (the copy doesn't shuffle again; its repeat goes with it). The last zone that played
-# is Lyrion's own news (a new track, a resume) of any player but a phone's, the group's master when synced.
-#   init($log), played($id), lastZone(), window($cur, $total), copy($from, $to), seekDue($id, $url)
+# is Lyrion's own news (a new track, a resume) of any player, the group's master when synced: a phone's own player too
+# while it is at home (Mallard's Transfer.pm), never while it is away. THE PHONE IS ONE ZONE, home and away (owner, 14
+# Dec: "The phone on WiFi is not the same zone when not on the same subnet ... The away from home zone must also be the
+# same zone whether on the same subnet or not"): played on at home, paused and taken away, its queue stays its own and
+# Play goes on with it; another zone's queue is never put over it. A queue comes home to a room, never to a phone: the
+# last ROOM that played (lastRoom, any player but a phone's) is kept beside it, for give and for Settings.
+#   init($log), played($id), lastZone(), lastRoom(), window($cur, $total), copy($from, $to), seekDue($id, $url)
 
 use strict;
 use Slim::Utils::Prefs;
@@ -50,15 +55,27 @@ sub _heard {
 	}
 }
 
-# [id] played: kept, unless it is a phone's.
+# [id] played: kept as the last zone, unless it is a phone's player while that phone is away; as the last room too
+# unless it is a phone's.
 sub played {
 	my $id = shift;
-	return unless defined $id && length $id && !Plugins::MaterialSkin::Away::Phones::isPhonePlayer($id);
+	return unless defined $id && length $id;
+	my $phone = Plugins::MaterialSkin::Away::Phones::isPhonePlayer($id);
+	return if $phone && Plugins::MaterialSkin::Away::Phones::away($id);
 	my $p = _prefs();
 	$p->set('lastZone', $id) unless ($p->get('lastZone') // '') eq $id;
+	$p->set('lastRoom', $id) unless $phone || ($p->get('lastRoom') // '') eq $id;
 }
 
-sub lastZone { my $id = _prefs()->get('lastZone'); defined $id && !ref $id ? "$id" : '' }
+sub _pref { my $id = _prefs()->get(shift); defined $id && !ref $id ? "$id" : '' }
+sub lastZone { _pref('lastZone') }
+# The last room that played: kept since 1.1.13; before, the last zone was never a phone's.
+sub lastRoom {
+	my $id = _pref('lastRoom');
+	return $id if length $id;
+	$id = lastZone();
+	return Plugins::MaterialSkin::Away::Phones::isPhonePlayer($id) ? '' : $id;
+}
 
 # The place to go on from when [id] starts [url], once (then forgotten, as is one too old or for another track).
 sub seekDue {
@@ -112,7 +129,8 @@ sub _take {
 	my ($q, $done) = @_;
 	my $phone = _client($q->{player_id}) or return $done->(404, { error => "The phone's player isn't with Lyrion" });
 	return $done->(200, { none => \1, why => 'The phone is playing' }) if _mode($phone) eq 'play';
-	my $from = _zone(lastZone()) or return $done->(200, { none => \1, why => 'No zone has played yet' });
+	return $done->(200, { none => \1, why => "The phone played last at home: its own queue stays on it" }) if lastZone() eq $phone->id;
+	my $from = _zone(lastRoom()) or return $done->(200, { none => \1, why => 'No zone has played yet' });
 	my $n = eval { copy($from, $phone) } or return $done->(200, { none => \1, why => "Nothing is queued in " . (eval { $from->name } // 'the zone') });
 	if ($q->{stop_home} && "$q->{stop_home}" !~ /^(?:0|false)$/i) { $from->execute(['stop']); $from->execute(['playlist', 'clear']) }
 	$log->info("the queue of " . $from->id . " went with the phone " . $phone->id) if $log;
@@ -122,7 +140,7 @@ sub _take {
 sub _give {
 	my ($q, $done) = @_;
 	my $phone = _client($q->{player_id}) or return $done->(404, { error => "The phone's player isn't with Lyrion" });
-	my $to = _zone($q->{home_zone}) || _zone(lastZone()) or return $done->(200, { none => \1, why => 'No home zone to give it to' });
+	my $to = _zone($q->{home_zone}) || _zone(lastRoom()) or return $done->(200, { none => \1, why => 'No home zone to give it to' });
 	return $done->(409, { error => (eval { $to->name } // 'The zone') . ' is playing', playing => \1, room => '' . $to->id, name => '' . (eval { $to->name } // '') })
 		if _mode($to) eq 'play';
 	my $n = eval { copy($phone, $to) } or return $done->(200, { none => \1, why => "Nothing is queued on the phone" });
@@ -134,7 +152,7 @@ sub _zones {
 	my ($q, $done) = @_;
 	my @z = map { { id => '' . $_->id, name => '' . (eval { $_->name } // $_->id) } }
 		grep { !Plugins::MaterialSkin::Away::Phones::isPhonePlayer($_->id) } Slim::Player::Client::clients();
-	$done->(200, { zones => [ sort { lc $a->{name} cmp lc $b->{name} } @z ], last => lastZone() });
+	$done->(200, { zones => [ sort { lc $a->{name} cmp lc $b->{name} } @z ], last => lastRoom() });
 }
 
 1;
