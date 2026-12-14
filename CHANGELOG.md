@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.12 (plugin 100.1.1.12, app 1.1.12) - 14 Dec 2026
 
 ### Fixed
 - Away from home with Opus chosen, a track could come as the file itself: a 24/96 FLAC of 495 MB over mobile data in
