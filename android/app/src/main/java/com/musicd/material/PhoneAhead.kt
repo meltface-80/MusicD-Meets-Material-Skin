@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * THE PHONE'S TRACKS FETCHED AHEAD (Mallard's PhoneAhead): asked of the plugin each time Lyrion moves on (the relay says
  * so), the next tracks in Lyrion's order are fetched whole into the phone's cache, nearest first, then room is made.
  * NO RACES: one thread asks and fetches, one ask at a time, in order; an ask made while one waits to run is the same
- * ask; a newer ask ends an older run between tracks (never part-way into one); what the relay reads ([plan]) is one
- * value, replaced whole.
+ * ask; a newer ask ends an older run between tracks (part-way into one only when the form changed: Reach.form); what
+ * the relay reads ([plan]) is one value, replaced whole.
  */
 internal class PhoneAhead(private val c: Context, private val playerId: String, private val cache: TrackCache) {
     /** Lyrion's order after [askedAt] (the track playing when asked), for playing on by itself (OfflineQueue). */
@@ -45,7 +45,7 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
     private fun run(mine: Int) {
         val base = Reach.base ?: return
         val count = Store.aheadCount(c)
-        val form = PhoneStream.opus(Reach.away, Store.quality(c))
+        val form = Reach.form(c)
         val now = current
         val j = runCatching { Lyrion.get(base, PhoneStream.aheadPath(playerId, count, form), 20_000) }.getOrNull() ?: return
         val a = AheadAnswer.parse(j)
@@ -60,7 +60,8 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
         for (id in ids.distinct()) {
             if (gen.get() != mine || stopped) return
             val key = CachePlan.key(id, form)
-            if (!cache.holds(key)) cache.fetch(base, PhoneStream.filePath(id, form), key) { stopped }
+            // given up part-way once the form has changed (the phone left Lyrion's subnet): never the file over mobile data
+            if (!cache.holds(key)) cache.fetch(base, PhoneStream.filePath(id, form), key) { stopped || Reach.form(c) != form }
         }
         cache.trim(Store.aheadGb(c) * 1024L * 1024L * 1024L, ids.map { CachePlan.key(it, form) }.toSet() + listOfNotNull(playing),
             (ids + listOfNotNull(a.playing)).toSet())

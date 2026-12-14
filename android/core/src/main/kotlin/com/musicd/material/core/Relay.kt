@@ -7,8 +7,8 @@ import java.net.URLEncoder
  * This phone as one of Lyrion's players (the plugin's Phones.pm and Relay.pm; Mallard's PhonePlayer.kt, its relay half):
  * the phone says hello, the plugin runs its player, Lyrion streams it each track, and the phone plays each track it is
  * told of, one item per track, reporting back (started, where it is, the end). Each track is the file itself
- * (bit-perfect: at home always) or, away from home with Opus chosen, its Opus at 256, 128 or 96 kbps, made by the
- * plugin's helper and played at 24-bit/48 kHz.
+ * (bit-perfect: on Lyrion's own subnet always) or, anywhere else with Opus chosen, its Opus at 256, 128 or 96 kbps, made
+ * by the plugin's helper and played at 24-bit/48 kHz.
  */
 object PhoneStream {
     /** How this phone's tracks come away from home (Settings → This phone): its value and its words. */
@@ -16,7 +16,10 @@ object PhoneStream {
     const val DEFAULT = "opus"
 
     fun quality(v: String?): String = if (QUALITIES.any { it.first == v }) v!! else DEFAULT
-    /** The form a track queued now comes in: an Opus form away with Opus chosen, else null (the file itself). */
+    /**
+     * The form a track queued now comes in: an Opus form [away] (off Lyrion's own subnet: Away.sameSubnet) with Opus
+     * chosen, else null (the file itself).
+     */
     fun opus(away: Boolean, q: String?): String? = quality(q).takeIf { away && it != "exact" }
     /** The request's form: nothing for the file, `&q=opus[&kbps=128|96]` for its Opus (the plugin's Opus::kbpsOf). */
     fun query(form: String?): String {

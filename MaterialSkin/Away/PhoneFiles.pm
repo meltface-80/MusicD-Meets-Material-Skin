@@ -9,7 +9,7 @@ package Plugins::MaterialSkin::Away::PhoneFiles;
 # Streaming services' tracks aren't kept ahead: the phone plays them as the player's bytes.
 # NO RACES: a phone has ONE want, changed in place; each keeping run carries the want's generation and stops when a
 # newer one began; one making per file (its waiters share it); the Opus is renamed into place whole by its helper.
-#   init($log), ahead($client, $count, $opus, $cb), identify($client, $fresh, $cb), ready($id, $opus),
+#   init($log), ahead($client, $count, $opus, $cb), forget($player), identify($client, $fresh, $cb), ready($id, $opus),
 #   serve($id, $opus, $send), at($client, $trackId, $ms, $playing, $cb)
 #   own($row), playingOf($rows), idsAhead($rows), namesAhead($rows), queueIndexOf($rows, $id), mimeOf($type)   (pure)
 
@@ -131,6 +131,11 @@ sub ahead {
 	$cb->([ map { +{ id => $_, %{ $names->{$_} || {} } } } @$ids ], playingOf($rows));
 	_keep($w, $ids);
 }
+
+# A phone said hello (Phones.pm, ApiPhone.pm): what it asked before is forgotten, its form above all — the file, asked on
+# Lyrion's subnet, would otherwise be told to it away until it asks again (24/96 FLAC over mobile data, owner, 14 Dec).
+# Until it asks, its tracks are the player's bytes, in the form it asks them in.
+sub forget { my $id = shift; delete $want{$id} if defined $id; Slim::Utils::Timers::killTimers($id, \&_again) if defined $id }
 
 # Lyrion moved on (or the queue changed) for a phone that asked: its tracks ahead kept again once the burst of events
 # has settled (one timer per player: killed before it is set again).

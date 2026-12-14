@@ -29,8 +29,9 @@ import java.util.concurrent.Executors
  * This phone's player (Mallard's PhoneRelay, its relay half): the plugin's relay player hands the phone each track Lyrion
  * plays, and this plays them — one ExoPlayer item per track, so gapless — telling the plugin what it plays (started,
  * where it is, the end), which the plugin tells Lyrion. Each track comes from the phone's cache when it holds it whole
- * (PhoneAhead), else the plugin's by its id when the plugin holds it whole, else the player's bytes: the file itself (at
- * home always) or, away with Opus chosen, its Opus — decided as it is queued, so a track keeps the form it started in.
+ * (PhoneAhead), else the plugin's by its id when the plugin holds it whole, else the player's bytes: the file itself (on
+ * Lyrion's own subnet always) or, anywhere else with Opus chosen, its Opus (Reach.form) — decided as it is queued, so a
+ * track keeps the form it started in; one still waiting behind it is queued again in the new form ([reform]).
  * PLAYING ON (Mallard's offline mode): while the event channel is down the phone plays on by itself from its cache, in
  * Lyrion's order (OfflineQueue; its own items have NEGATIVE numbers, never reported); back in touch it says where it is
  * (/phone/at), and the track Lyrion then sends for that place is taken up, never started again.
@@ -64,6 +65,7 @@ internal class PhoneRelay(
     private val forms = HashMap<Int, String>()
     private val ids = HashMap<Int, String>()    // the Lyrion track it is, when known
     private val keys = HashMap<Int, String>()   // its cache key, when played from the cache
+    private val adds = HashMap<Int, RelayCommand>()   // Lyrion's add for it, to queue it again in another form
     private var own = 0                         // the phone's own items: -1, -2, …
     private var alias: Pair<Int, Int>? = null   // (own item, Lyrion's number for it) once taken up after playing on
     private var resyncUntil = 0L
@@ -113,6 +115,27 @@ internal class PhoneRelay(
      * gone, is dropped so it opens again at once the new way (closed off the main thread: closing a socket can wait).
      */
     fun moved() { conn?.let { c -> Thread({ runCatching { c.disconnect() } }, "relay-moved").start() } }
+
+    /**
+     * The phone's form changed (it left Lyrion's subnet, or came back: Reach.form): the plugin asked ahead again at once,
+     * in the new form (else it would tell the next track in the old one), and each of Lyrion's tracks queued behind the
+     * playing one, not yet begun, queued again in it — never the file over mobile data. The playing one keeps its form.
+     */
+    fun reform() {
+        if (!running) return
+        val mine = form() ?: "orig"
+        for (i in player.mediaItemCount - 1 downTo player.currentMediaItemIndex + 1) {
+            val s = player.getMediaItemAt(i).mediaId.toIntOrNull() ?: continue
+            val c = adds[s] ?: continue
+            if (s <= 0 || keys[s] != null || forms[s] == mine) continue
+            val q = source(c)
+            player.removeMediaItem(i)
+            player.addMediaSource(i, q.source)
+            forms[s] = q.f
+            q.key?.let { keys[s] = it }
+        }
+        ahead?.ask(ids[raw()])
+    }
 
     /** The playing item's own number (negative: one of the phone's own). */
     private fun raw(): Int = player.currentMediaItem?.mediaId?.toIntOrNull() ?: 0
@@ -259,10 +282,13 @@ internal class PhoneRelay(
         if (c.cmd == "stop" || c.cmd == "pause" || c.cmd == "resume" || (c.cmd == "add" && c.fresh)) changed()
         when (c.cmd) {
             "add" -> add(c)
-            "drop" -> for (i in player.mediaItemCount - 1 downTo 0) {
-                if (i != player.currentMediaItemIndex && player.getMediaItemAt(i).mediaId == c.seq.toString()) player.removeMediaItem(i)
+            "drop" -> {
+                adds.remove(c.seq)
+                for (i in player.mediaItemCount - 1 downTo 0) {
+                    if (i != player.currentMediaItemIndex && player.getMediaItemAt(i).mediaId == c.seq.toString()) player.removeMediaItem(i)
+                }
             }
-            "stop" -> { player.stop(); player.clearMediaItems(); started.clear(); gainDb.clear(); forms.clear(); ids.clear(); keys.clear(); alias = null }
+            "stop" -> { player.stop(); player.clearMediaItems(); started.clear(); gainDb.clear(); forms.clear(); ids.clear(); keys.clear(); adds.clear(); alias = null }
             "pause" -> player.pause()
             "resume" -> player.play()
             "say" -> onSay(c.text)
@@ -275,8 +301,12 @@ internal class PhoneRelay(
         }
     }
 
-    private fun add(c: RelayCommand) {
-        if (c.fresh && takeUp(c)) return
+    /** Lyrion's track [c] in the phone's form now: its [source], its form [f], and where it comes from ([src]). */
+    private data class Queued(val source: MediaSource, val f: String, val src: TrackSource) {
+        val key: String? get() = (src as? TrackSource.Cache)?.key
+    }
+
+    private fun source(c: RelayCommand): Queued {
         val mine = form()
         val src = if (cache == null) TrackSource.Bytes else TrackSource.of(c, mine, cache::holds)
         val (uri, f) = when (src) {
@@ -287,11 +317,20 @@ internal class PhoneRelay(
         // The relay's MIME is Lyrion's stream's (it may have transcoded): a file of the library's own is left to ExoPlayer.
         val mime = if (f != "orig") "audio/ogg" else if (src == TrackSource.Bytes) c.mime else ""
         val item = MediaItem.Builder().setUri(uri).setMediaId(c.seq.toString()).apply { if (mime.isNotEmpty()) setMimeType(mime) }.build()
+        if (src is TrackSource.Cache) cache?.touch(src.key)
+        return Queued(sources.createMediaSource(item), f, src)
+    }
+
+    private fun add(c: RelayCommand) {
+        if (c.fresh && takeUp(c)) return
+        val (source, f, src) = source(c)
+        val key = (src as? TrackSource.Cache)?.key
         gainDb[c.seq] = c.gainDb
         forms[c.seq] = f
         c.trackId?.let { ids[c.seq] = it }
-        if (src is TrackSource.Cache) { keys[c.seq] = src.key; cache?.touch(src.key) }
-        val source = sources.createMediaSource(item)
+        if (key != null) keys[c.seq] = key
+        if (c.fresh) adds.clear()
+        adds[c.seq] = c
         if (c.fresh) {
             started.clear(); alias = null
             // A start part-way (a seek, Lyrion's resume) is where the bytes begin; a whole file starts there itself.

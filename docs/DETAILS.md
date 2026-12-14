@@ -8,8 +8,9 @@ The [README](../README.md) is the short version. This is the rest.
 look (its dark glass, red accent and bold headers), and brings Mallard's away-from-home playback:
 
 - **This phone as a player.** Settings → This phone makes the phone one of Lyrion's players; choose it in Material
-  like any other, or move a queue to it. At home every track is bit-perfect; away, each comes as the file itself or as
-  Opus (256, 128 or 96 kbps) made in Lyrion by a helper program, never on Lyrion's own thread.
+  like any other, or move a queue to it. On Lyrion's own subnet every track is bit-perfect; anywhere else (Lyrion
+  reached through a VPN included), each comes as the file itself or as Opus (256, 128 or 96 kbps) made in Lyrion by a
+  helper program, never on Lyrion's own thread, as chosen in Settings → This phone.
 - **Away from home over Tailscale.** Settings → Away from home switches Lyrion onto your tailnet (the plugin fetches
   and checks the Tailscale engine, then runs it; no Tailscale on the server) and signs the phone in (the same engine,
   inside the app; no VPN, no Tailscale app). When Lyrion doesn't answer at home, the app reaches it through the
