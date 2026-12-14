@@ -7,8 +7,8 @@ package Plugins::MaterialSkin::Away::ResumeInPlace;
 # plays by its id is let go at once and said delivered (Relay.pm _fromPlugin). So every resume reopened the track — for a
 # Qobuz one that failed ("stream failed to open [qobuz://18440954.flac]", 10:36:57) and Lyrion SKIPPED to the next track.
 # The phone needs none of it: its player holds the paused track and only has to go on. So for a phone player, alone in its
-# group, paused with nothing streaming and its relay holding the paused track for a phone that is listening
-# (Phones::resumesInPlace), the controller's resumeTime is dropped just before Lyrion acts: _JumpOrResume then takes
+# group, paused with nothing streaming and its relay holding the paused track for a phone that is listening, or was a
+# moment ago (Phones::resumesInPlace; the resume is sent it as its channel opens again, PhonePlay.pm), the controller's resumeTime is dropped just before Lyrion acts: _JumpOrResume then takes
 # _Resume, Lyrion sends strm u, the relay tells the phone "resume" and it plays on from where it stopped.
 #   init()            wraps StreamingController's resume and pause once (a method call: resolved when called)
 #   inPlace($ctrl)    1 when [ctrl]'s resume should be in place (resumeTime then dropped)

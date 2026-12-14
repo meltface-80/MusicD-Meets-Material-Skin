@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Play pressed just after leaving Wi-Fi, with the phone paused, gave no sound until it was paused and played again.
+  Lyrion sent the phone its "resume" down the Wi-Fi connection that had just gone (nothing on Lyrion's side closes it),
+  before the phone's new one over Tailscale was open. The plugin now keeps the last pause or resume it sent the phone and
+  sends it again as the phone's connection opens, unless the phone has acted on it already; and a paused phone whose
+  connection is down for a moment is still resumed where it paused, not by starting the track again.
+
 ## 1.1.13 (plugin 100.1.1.13, app 1.1.13) - 14 Dec 2026
 
 ### Changed
