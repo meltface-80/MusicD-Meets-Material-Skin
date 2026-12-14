@@ -1,4 +1,4 @@
-MusicD meets Material plugin **100.1.1.14** for Lyrion, released beside app 1.1.14. Play pressed on the paused phone just after it left Wi-Fi now plays at once: the resume is no longer lost while the phone's connection to Lyrion changes over to Tailscale. Install or update through Lyrion's plugin manager (this repository's `repo.xml`), then restart Lyrion, and update the app from its Settings → App update.
+MusicD meets Material plugin **100.1.1.14** for Lyrion, released beside app 1.1.14. Play pressed on the paused phone just after it left Wi-Fi now plays as soon as the phone's connection to Lyrion is back over Tailscale, with no second Play needed. Install or update through Lyrion's plugin manager (this repository's `repo.xml`), then restart Lyrion, and update the app from its Settings → App update.
 
 ### Fixed
 - Play pressed just after leaving Wi-Fi, with the phone paused, gave no sound until it was paused and played again.
