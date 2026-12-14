@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.14 (plugin 100.1.1.14, app 1.1.14) - 14 Dec 2026
 
 ### Fixed
 - Play pressed just after leaving Wi-Fi, with the phone paused, gave no sound until it was paused and played again.
