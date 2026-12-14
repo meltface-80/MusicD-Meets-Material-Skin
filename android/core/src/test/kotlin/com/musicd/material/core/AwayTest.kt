@@ -23,6 +23,15 @@ class AwayTest {
         assertTrue("any of its addresses", Away.sameSubnet(listOf(ip("100.1.1.1"), ip("192.168.1.30")), home))
     }
 
+    @Test fun wherePhoneIsForTheQueue() {
+        assertEquals(Away.Way.HOME, Away.place(Away.Way.HOME, true))
+        assertEquals("home's address through a VPN, off its subnet: away", Away.Way.AWAY, Away.place(Away.Way.HOME, false))
+        assertEquals(Away.Way.AWAY, Away.place(Away.Way.AWAY, false))
+        assertEquals("on its subnet, through Tailscale: home", Away.Way.HOME, Away.place(Away.Way.AWAY, true))
+        assertEquals(Away.Way.NONE, Away.place(Away.Way.NONE, true))
+        assertEquals(Away.Way.NONE, Away.place(Away.Way.NONE, false))
+    }
+
     @Test fun targets() {
         assertEquals("100.64.1.2:3390", Away.target("http://100.64.1.2:3390/"))
         assertNull(Away.target("http://lyrion.tail1234.ts.net:3390"))   // the engine forwards to an address, not a name

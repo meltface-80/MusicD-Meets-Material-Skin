@@ -64,6 +64,18 @@ object Away {
     fun sameSubnet(lyrion: List<ByteArray>, links: List<Pair<ByteArray, Int>>): Boolean =
         lyrion.any { ip -> links.any { (net, prefix) -> inPrefix(ip, net, prefix) } }
 
+    /**
+     * Where the phone is, for what goes with being away (the queue's handover, core Trip): [Way.HOME] on Lyrion's own
+     * subnet ([local]: sameSubnet), whichever way it reaches Lyrion; [Way.AWAY] anywhere else Lyrion can be reached
+     * ([way]), its home address answering through a VPN included; [Way.NONE] when it can't (owner, 14 Dec: "when not on
+     * the same subnet as Lyrion server then it's using the away from home feature").
+     */
+    fun place(way: Way, local: Boolean): Way = when {
+        way == Way.NONE -> Way.NONE
+        local -> Way.HOME
+        else -> Way.AWAY
+    }
+
     private fun inPrefix(ip: ByteArray, net: ByteArray, prefix: Int): Boolean {
         if (ip.size != net.size || prefix < 1 || prefix > ip.size * 8) return false
         for (i in 0 until prefix / 8) if (ip[i] != net[i]) return false

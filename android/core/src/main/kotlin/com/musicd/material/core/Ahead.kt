@@ -23,9 +23,27 @@ object CachePlan {
     /** The file a key is kept in ("t42:opus128" → "t42_opus128"); null for anything that isn't a key. */
     fun fileName(key: String): String? = Regex("^t(\\d{1,12}):(orig|opus|opus128|opus96)$").find(key)?.let { "t${it.groupValues[1]}_${it.groupValues[2]}" }
 
-    /** The tracks to fetch, nearest first: [ahead] in order, each once, those not held left out. */
+    /** Every form a track is kept in, best first: the file itself, then Opus 256, 128 and 96. */
+    val FORMS = listOf("orig", "opus", "opus128", "opus96")
+
+    /**
+     * The forms of a track the phone plays from its cache when its own is [form], best first. On Lyrion's subnet ([form]
+     * null: the file) only the file itself: there every track is bit-perfect. Anywhere else whichever it holds whole, the
+     * file first (owner, 14 Dec: the FLACs fetched at home play on away, the Opus only once they have run out).
+     */
+    fun playable(form: String?): List<String> = if (form == null) listOf("orig") else FORMS
+
+    /** The key of track [trackId] the phone holds whole and may play when its form is [form] (best first), or null. */
+    fun heldKey(trackId: String, form: String?, held: (String) -> Boolean): String? =
+        playable(form).map { key(trackId, it) }.firstOrNull(held)
+
+    /** The tracks to fetch in [form], nearest first: [ahead] in order, each once, those held in a playable form left out. */
     fun toFetch(ahead: List<String>, form: String?, held: (String) -> Boolean): List<String> =
-        ahead.distinct().map { key(it, form) }.filterNot(held)
+        ahead.distinct().filter { heldKey(it, form, held) == null }
+
+    /** What making room keeps of the tracks [ahead]: each one's held key ([heldKey]), else its key in [form]. */
+    fun keep(ahead: List<String>, form: String?, held: (String) -> Boolean): Set<String> =
+        ahead.distinct().map { heldKey(it, form, held) ?: key(it, form) }.toSet()
 
     /** A kept file: its [name], [bytes], when it was last used. */
     data class Kept(val name: String, val bytes: Long, val usedAt: Long)
@@ -80,8 +98,8 @@ sealed interface TrackSource {
         fun okForm(f: String?) = f == "orig" || f == "opus" || f == "opus128" || f == "opus96"
 
         /**
-         * [c]'s source: the cache when it holds the track whole — in the plugin's form, the phone's own ([mine]: null the
-         * file), or the file itself, in that order — else the plugin's by id when it holds it whole, else the bytes.
+         * [c]'s source: the cache when it holds the track whole in a form playable for the phone's own ([mine]: null the
+         * file; CachePlan.heldKey, the file first), else the plugin's by id when it holds it whole, else the bytes.
          * BY ID ALWAYS IN THE PHONE'S OWN FORM: the plugin's is the one the phone last asked ahead in, perhaps on another
          * network (the file, asked at home, for a phone now away: 24/96 FLAC over mobile data, owner, 14 Dec). A track the
          * plugin holds is no longer in Lyrion's stream (Relay.pm lets it go), so the phone's form is fetched by its id,
@@ -89,7 +107,7 @@ sealed interface TrackSource {
          */
         fun of(c: RelayCommand, mine: String?, held: (String) -> Boolean): TrackSource {
             val id = c.trackId?.takeIf(::okId) ?: return Bytes
-            listOfNotNull(c.form, mine ?: "orig", "orig").distinct().map { CachePlan.key(id, it) }.firstOrNull(held)?.let { return Cache(it) }
+            CachePlan.heldKey(id, mine, held)?.let { return Cache(it) }
             return if (c.ready && okForm(c.form)) ById(id, mine ?: "orig") else Bytes
         }
     }

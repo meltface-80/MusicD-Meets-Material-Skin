@@ -11,7 +11,8 @@ import java.util.concurrent.Executors
 
 /**
  * THE QUEUE GOES WITH THE PHONE (Mallard's auto transfer; owner, 10 Dec). Each way to Lyrion decided (Reach) is a step
- * of a trip (core Trip): leaving home, the last zone's queue is asked to the phone's player (the plugin's phone/take),
+ * of a trip (core Trip), by where the phone is (Away.place: home is Lyrion's own subnet, owner, 14 Dec, so a VPN that
+ * reaches home is away): leaving home, the last zone's queue is asked to the phone's player (the plugin's phone/take),
  * ready to play from the same place; home again, the phone's queue is given to the home zone (phone/give), not playing.
  * Only while the phone is a player of Lyrion's, and as Settings → Queue says. The phone's own playback is left alone.
  * One request at a time, on a thread of its own; the phone's player may still be joining Lyrion when the way changes,
@@ -34,7 +35,7 @@ object Handover {
     fun playing() = trip.playing()
 
     private fun decided(c: Context, r: Reach.Result) {
-        when (trip.decided(r.way, System.currentTimeMillis())) {
+        when (trip.decided(Away.place(r.way, r.local), System.currentTimeMillis())) {
             Trip.Act.TAKE -> if (Store.phoneOn(c) && Store.queueOut(c)) work.execute { take(c) }
             Trip.Act.GIVE -> if (Store.phoneOn(c) && Store.queueIn(c)) work.execute { give(c) }
             Trip.Act.NONE -> {}
@@ -60,12 +61,12 @@ object Handover {
         } else PageLog.event("queue: none given (${j.text("why")})")
     }
 
-    /** [path] asked while the way is still [way]: the answer, or null (said, and logged) when there is none. */
-    private fun ask(c: Context, way: Away.Way, path: String, body: JSONObject): JSONObject? {
+    /** [path] asked while the phone is still at [place] (Away.place): the answer, or null (said, and logged) when there is none. */
+    private fun ask(c: Context, place: Away.Way, path: String, body: JSONObject): JSONObject? {
         for (i in 1..TRIES) {
             val now = Reach.current
             val base = now.base
-            if (now.way != way || base == null) { PageLog.event("queue: the way changed, $path not asked"); return null }
+            if (Away.place(now.way, now.local) != place || base == null) { PageLog.event("queue: the way changed, $path not asked"); return null }
             try {
                 return Lyrion.post(base, path, body, 15_000)
             } catch (e: Lyrion.Failed) {

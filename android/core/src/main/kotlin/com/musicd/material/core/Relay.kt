@@ -29,8 +29,13 @@ object PhoneStream {
     }
     fun eventsPath(playerId: String) = "/musicd/api/phone/events?player_id=" + enc(playerId)
     fun trackPath(playerId: String, seq: Int, form: String?) = "/musicd/api/phone/track?player_id=" + enc(playerId) + "&seq=" + seq + query(form)
-    /** The plugin's tracks kept ahead (PhoneFiles.pm): the next [count] after the playing one, kept in [form]. */
-    fun aheadPath(playerId: String, count: Int, form: String?) = "/musicd/api/phone/ahead?player_id=" + enc(playerId) + "&count=" + count + query(form)
+    /**
+     * The plugin's tracks kept ahead (PhoneFiles.pm): the next [count] after the playing one, kept in [form]; those the
+     * phone already holds ([have], track ids) aren't made by the plugin.
+     */
+    fun aheadPath(playerId: String, count: Int, form: String?, have: List<String> = emptyList()) =
+        "/musicd/api/phone/ahead?player_id=" + enc(playerId) + "&count=" + count + query(form) +
+            have.filter { TrackSource.okId(it) }.distinct().takeIf { it.isNotEmpty() }?.joinToString(",", "&have=").orEmpty()
     /** Library track [trackId] in [form] (null or "orig": the file itself). */
     fun filePath(trackId: String, form: String?) = "/musicd/api/phone/file?id=" + enc(trackId) + query(form?.takeIf { it != "orig" })
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

@@ -9,7 +9,7 @@ package Plugins::MaterialSkin::Away::PhoneFiles;
 # Streaming services' tracks aren't kept ahead: the phone plays them as the player's bytes.
 # NO RACES: a phone has ONE want, changed in place; each keeping run carries the want's generation and stops when a
 # newer one began; one making per file (its waiters share it); the Opus is renamed into place whole by its helper.
-#   init($log), ahead($client, $count, $opus, $cb), forget($player), identify($client, $fresh, $cb), ready($id, $opus),
+#   init($log), ahead($client, $count, $opus, $cb, $have), forget($player), identify($client, $fresh, $cb), ready($id, $opus),
 #   serve($id, $opus, $send), at($client, $trackId, $ms, $playing, $cb)
 #   own($row), playingOf($rows), idsAhead($rows), namesAhead($rows), queueIndexOf($rows, $id), mimeOf($type)   (pure)
 
@@ -25,7 +25,7 @@ use constant WAIT_MAKE => 180;        # a fetch waits this long for its track to
 
 my $log;
 our $DIR;     # where the Opus are kept (init; a test sets its own)
-my %want;     # player id → { player, count, opus, at, gen }
+my %want;     # player id → { player, count, opus, at, gen, have }
 my %making;   # Opus file → [ waiters ] while its helper runs
 
 sub init {
@@ -116,15 +116,17 @@ sub ready {
 
 # The next [count] library tracks after the playing one for [client] ({ id, title, artist, album }), and the playing
 # one named (playingOf; what the phone shows while it plays on by itself), to [cb]; from now on that many kept ready in
-# [opus]'s form (0: the file itself).
+# [opus]'s form (0: the file itself), but for those the phone holds already ([have], track ids: a file fetched at home
+# plays on away, so its Opus is made only once the phone has let it go, owner, 14 Dec).
 sub ahead {
-	my ($client, $count, $opus, $cb) = @_;
+	my ($client, $count, $opus, $cb, $have) = @_;
 	my $n = int($count || 0); $n = 0 if $n < 0; $n = MAX_COUNT if $n > MAX_COUNT;
 	return $cb->([]) unless $client;
 	my $player = $client->id;
 	unless ($n) { delete $want{$player}; return $cb->([]) }   # 0: the phone keeps none ahead any more
 	my $w = $want{$player} ||= { player => $player, gen => 0 };
 	@$w{qw(count opus at)} = ($n, ($opus ? Plugins::MaterialSkin::Away::Opus::bitrate($opus) : 0), time());
+	$w->{have} = { map { ($_ => 1) } grep { defined && /^\d+$/ } @{ ref $have eq 'ARRAY' ? $have : [] } };
 	$w->{gen}++;
 	my $rows = _rows($client, $n + 1);
 	my ($ids, $names) = (idsAhead($rows, $n), namesAhead($rows));
@@ -159,7 +161,7 @@ sub _again {
 sub _keep {
 	my ($w, $ids) = @_;
 	my $gen = $w->{gen};
-	my @todo = @$ids;
+	my @todo = grep { !$w->{have}{$_} } @$ids;   # what the phone holds already isn't made
 	my $next; $next = sub {
 		my $id = shift @todo;
 		return undef $next if !defined $id || $w->{gen} != $gen || !$want{ $w->{player} } || $want{ $w->{player} } != $w;

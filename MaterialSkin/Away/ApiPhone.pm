@@ -10,8 +10,9 @@ package Plugins::MaterialSkin::Away::ApiPhone;
 #        by the opus helper, never on Lyrion's thread); sent once it is all here (a minute at most), Range by Lyrion's own sender
 #   GET  /musicd/api/phone/players                  → the phones' players
 # and its tracks kept ahead (PhoneFiles.pm):
-#   GET  /musicd/api/phone/ahead?player_id=&count=[&q=opus] → { tracks: [{ id, title, artist, album }], playing }: the next [count]
-#        library tracks after the playing one (named too, when a file), in Lyrion's play order; from then on the plugin keeps that many ready
+#   GET  /musicd/api/phone/ahead?player_id=&count=[&q=opus][&have=id,id] → { tracks: [{ id, title, artist, album }], playing }: the
+#        next [count] library tracks after the playing one (named too, when a file), in Lyrion's play order; from then on the
+#        plugin keeps that many ready, but for those the phone already holds ([have]: a file from home plays on away)
 #   GET  /musicd/api/phone/file?id=[&q=opus]        → the track itself (bit-perfect) or its Opus, once ready (3 minutes at
 #        most), Range by Lyrion's own sender
 #   POST /musicd/api/phone/at {player_id, track_id, ms, playing} → Lyrion goes where the phone got to while it played on
@@ -88,7 +89,8 @@ sub _ahead {
 	my ($q, $done) = @_;
 	my $client = _player(_q($q->{player_id})) or return $done->(404, { error => 'No such player' });
 	my $count = _q($q->{count}) // 0;
-	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, ("$count" =~ /^\s*(\d+)/ ? $1 : 0), _opus($q), sub { my ($tracks, $playing) = @_; $done->(200, { tracks => $tracks, playing => $playing }) });
+	my @have = grep { /^\d{1,12}$/ } split /,/, (_q($q->{have}) // '');
+	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, ("$count" =~ /^\s*(\d+)/ ? $1 : 0), _opus($q), sub { my ($tracks, $playing) = @_; $done->(200, { tracks => $tracks, playing => $playing }) }, \@have);
 }
 
 sub _file {
