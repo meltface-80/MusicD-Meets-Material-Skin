@@ -18,6 +18,7 @@ use Plugins::MaterialSkin::Away::PhoneFiles;
 use Plugins::MaterialSkin::Away::Relay;
 use Plugins::MaterialSkin::Away::PhoneLevel;
 use Plugins::MaterialSkin::Away::VolumeCap;
+use Plugins::MaterialSkin::Away::PhonePlay;
 
 use constant IDLE_S => 15 * 60;    # a phone with no channel open and not heard from for this long: its player stopped
 use constant QUIET_S => 2;         # how long a leaving phone's player waits for Lyrion to pause it (item 60)
@@ -124,6 +125,7 @@ sub hello {
 # An event for the phone's channel (every connection it has open).
 sub _tell {
 	my ($p, $ev) = @_;
+	Plugins::MaterialSkin::Away::PhonePlay::note($p, $ev, Time::HiRes::time());
 	my $line = 'data: ' . $JSON->encode($ev) . "\n\n";
 	for my $c (values %{ $p->{events} }) { Slim::Web::HTTP::addHTTPResponse($c->[0], $c->[1], \$line, 0, 1) if $c->[0]->connected }
 }
@@ -166,6 +168,11 @@ sub events {
 	Slim::Web::HTTP::addHTTPResponse($httpClient, $response, \$hello, 1, 1);
 	$p->{events}{$httpClient} = [$httpClient, $response];
 	_tell($p, { cmd => 'limit', max => 0 + Plugins::MaterialSkin::Away::VolumeCap::of($id) });   # its maximum volume, held on the phone (item 267)
+	if (my $ev = Plugins::MaterialSkin::Away::PhonePlay::due($p, Time::HiRes::time())) {   # a pause or resume it may have missed
+		my $line = 'data: ' . $JSON->encode($ev) . "\n\n";
+		Slim::Web::HTTP::addHTTPResponse($httpClient, $response, \$line, 0, 1);
+		$log->info("phone player $id: its channel opened again; told $ev->{cmd} again") if $log;
+	}
 	_ping($httpClient, $id);
 	return 1;
 }
@@ -203,6 +210,7 @@ sub report {
 	my $p = $phones{$id};
 	return 0 unless $p && $p->{relay};
 	$p->{seen} = time();
+	Plugins::MaterialSkin::Away::PhonePlay::heard($p, Time::HiRes::time());
 	if (my $v = Plugins::MaterialSkin::Away::PhoneLevel::reported($ev)) { $p->{level} = $v; eval { _follow($p) } }   # its own volume (items 260, 266)
 	$p->{relay}->phoneEvent($ev);
 	return 1;
@@ -229,7 +237,12 @@ sub setVolume {
 
 # Whether phone [id]'s paused track can simply go on (item 259, ResumeInPlace.pm): its relay holds the track the phone was
 # playing, connected to Lyrion, and the phone listens on its channel to be told "resume".
-sub resumesInPlace { my $p = $phones{ shift // '' }; return $p && $p->{relay} && %{ $p->{events} } && $p->{relay}->holdsCurrent ? 1 : 0 }
+# In place too while its channel is down for a moment (the way changing): the resume is sent it as the channel opens again
+# (PhonePlay.pm).
+sub resumesInPlace {
+	my $p = $phones{ shift // '' };
+	return $p && $p->{relay} && (%{ $p->{events} } || Plugins::MaterialSkin::Away::PhonePlay::recent($p, time())) && $p->{relay}->holdsCurrent ? 1 : 0;
+}
 
 sub relayOf { my $p = $phones{ shift // '' }; $p && $p->{relay} ? $p->{relay} : undef }
 
