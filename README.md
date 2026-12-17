@@ -39,7 +39,7 @@ through Lyrion's plugin manager.
 ## Android app
 
 Download **MusicD-Material-1.1.14.apk** from the
-[latest release](https://github.com/meltface-80/MusicD-Meets-Material-Skin/releases/latest) and open it on your
+[latest release](https://github.com/meltface-80/MusicD-Meets-Material-Skin/blob/main/dist/MusicD-Material-1.1.14.apk) and open it on your
 phone (Android 8 or later; away from home needs a 64-bit phone). In the app, choose your Lyrion, then see
 **Settings → This phone** and **Settings → Away from home**. Later versions come through **Settings → App update**,
 which downloads the newest APK attached to a release here.
