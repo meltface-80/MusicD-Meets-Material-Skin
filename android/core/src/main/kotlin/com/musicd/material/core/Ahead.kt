@@ -45,6 +45,24 @@ object CachePlan {
     fun keep(ahead: List<String>, form: String?, held: (String) -> Boolean): Set<String> =
         ahead.distinct().map { heldKey(it, form, held) ?: key(it, form) }.toSet()
 
+    /** Held ahead by the player before the tracks ahead go on (Mallard's): [AHEAD_GO_MS] to go, under [AHEAD_STOP_MS] to wait. */
+    const val AHEAD_GO_MS = 30_000L
+    const val AHEAD_STOP_MS = 10_000L
+
+    /**
+     * THE PLAYING TRACK FIRST (Mallard's): whether the tracks ahead wait ([waitingNow]: they do now), so a weak signal goes
+     * to what plays rather than being shared with them. They wait while the player is left waiting for data
+     * ([playerWaiting]), and while it is still fetching ([playerFetching]) with less than [AHEAD_GO_MS] held ahead
+     * ([heldMs]; less than [AHEAD_STOP_MS] once they are on their way, so they don't stop and start every second).
+     * The player fetching nothing (all it needs is held, or nothing plays): they go.
+     */
+    fun aheadWaits(waitingNow: Boolean, playerWaiting: Boolean, playerFetching: Boolean, heldMs: Long): Boolean = when {
+        playerWaiting -> true
+        !playerFetching -> false
+        waitingNow -> heldMs < AHEAD_GO_MS
+        else -> heldMs < AHEAD_STOP_MS
+    }
+
     /** A kept file: its [name], [bytes], when it was last used. */
     data class Kept(val name: String, val bytes: Long, val usedAt: Long)
 
@@ -99,18 +117,50 @@ sealed interface TrackSource {
 
         /**
          * [c]'s source: the cache when it holds the track whole in a form playable for the phone's own ([mine]: null the
-         * file; CachePlan.heldKey, the file first), else the plugin's by id when it holds it whole, else the bytes.
+         * file; CachePlan.heldKey, the file first), else the plugin's by id when it holds it whole, or from its start when
+         * the plugin sends a track as it is made ([streams]: it said so at hello; Mallard's, PhoneStream.pm — the relay
+         * has let Lyrion's stream go, Relay.pm), else the bytes (a start part-way into a track not made whole).
          * BY ID ALWAYS IN THE PHONE'S OWN FORM: the plugin's is the one the phone last asked ahead in, perhaps on another
          * network (the file, asked at home, for a phone now away: 24/96 FLAC over mobile data, owner, 14 Dec). A track the
          * plugin holds is no longer in Lyrion's stream (Relay.pm lets it go), so the phone's form is fetched by its id,
          * made by the plugin if need be.
          */
-        fun of(c: RelayCommand, mine: String?, held: (String) -> Boolean): TrackSource {
+        fun of(c: RelayCommand, mine: String?, held: (String) -> Boolean, streams: Boolean = false): TrackSource {
             val id = c.trackId?.takeIf(::okId) ?: return Bytes
             CachePlan.heldKey(id, mine, held)?.let { return Cache(it) }
-            return if (c.ready && okForm(c.form)) ById(id, mine ?: "orig") else Bytes
+            return if ((c.ready && okForm(c.form)) || (streams && c.startMs <= 0)) ById(id, mine ?: "orig") else Bytes
         }
     }
+}
+
+/**
+ * A track's load lost while PAUSED (Mallard's PausedLoss): the network went with the phone (Wi-Fi left behind) — kept
+ * where it was, never skipped or told to Lyrion as failed; Play loads it again the new way (PhoneRelay's resume).
+ */
+object PausedLoss {
+    /** Whether error [code] (Media3's PlaybackException codes: 2000–2999 are I/O) is kept, the player [playing] or not. */
+    fun keep(code: Int, playing: Boolean): Boolean = !playing && code in 2000..2999
+}
+
+/**
+ * KEEPING THE PLAYING TRACK as it plays (Mallard's StreamCache under CacheDataSource): a track the phone plays by its id
+ * is written to its cache as it is read, and kept once read whole — the next time (a step back, playing on by itself
+ * away) it plays from the phone. No second fetch of it: the one the player makes is the one kept.
+ */
+object PlayKeep {
+    /** The cache key of the plugin's track at [path] (PhoneStream.filePath, before Lyrion's address), or null. */
+    fun keyOf(path: String): String? {
+        val m = Regex("^/musicd/api/phone/file\\?id=(\\d{1,12})(&q=opus(?:&kbps=(128|96))?)?$").find(path) ?: return null
+        val form = if (m.groupValues[2].isEmpty()) "orig" else "opus" + m.groupValues[3]
+        return CachePlan.key(m.groupValues[1], form)
+    }
+
+    /**
+     * Where a keeping stands once a read opens at [position] of it, [written] bytes kept so far: on from there (skipping
+     * what is kept already: the bytes before [written]), or, opened past them, kept no more this time (an extractor
+     * looking at the end; a later open back within them goes on). Returns the bytes to skip before writing, or -1.
+     */
+    fun skipAt(position: Long, written: Long): Long = if (position <= written) written - position else -1
 }
 
 /*

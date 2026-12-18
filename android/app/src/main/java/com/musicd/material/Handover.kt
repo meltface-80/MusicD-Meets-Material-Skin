@@ -15,6 +15,7 @@ import java.util.concurrent.Executors
  * reaches home is away): leaving home, the last zone's queue is asked to the phone's player (the plugin's phone/take),
  * ready to play from the same place; home again, the phone's queue is given to the home zone (phone/give), not playing.
  * Only while the phone is a player of Lyrion's, and as Settings → Queue says. The phone's own playback is left alone.
+ * A take waits Trip.SETTLE_MS first: a Wi-Fi drop of a few seconds is no trip (the home zone's queue left where it is).
  * One request at a time, on a thread of its own; the phone's player may still be joining Lyrion when the way changes,
  * so "isn't with Lyrion" (404) is asked again a few times.
  */
@@ -36,7 +37,13 @@ object Handover {
 
     private fun decided(c: Context, r: Reach.Result) {
         when (trip.decided(Away.place(r.way, r.local), System.currentTimeMillis())) {
-            Trip.Act.TAKE -> if (Store.phoneOn(c) && Store.queueOut(c)) work.execute { take(c) }
+            Trip.Act.TAKE -> if (Store.phoneOn(c) && Store.queueOut(c)) {
+                val n = trip.trip()
+                main.postDelayed({
+                    if (trip.going(n)) work.execute { take(c) }
+                    else PageLog.event("queue: home again within ${Trip.SETTLE_MS / 1000} s of leaving, none taken")
+                }, Trip.SETTLE_MS)
+            }
             Trip.Act.GIVE -> if (Store.phoneOn(c) && Store.queueIn(c)) work.execute { give(c) }
             Trip.Act.NONE -> {}
         }

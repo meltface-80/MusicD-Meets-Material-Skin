@@ -17,8 +17,9 @@ use Plugins::MaterialSkin::Away::Relay;
 my $SP = 'Plugins::MaterialSkin::Away::Slimproto';
 my $tmp = tempdir(CLEANUP => 1);
 my @toPhone;
+my $streams = 1;   # the phone plays a track by its id as it is made (it said so at hello)
 my $relay = Plugins::MaterialSkin::Away::Relay->new({ mac => '02:4d:01:02:03:04', name => 'Test phone', maxRate => 96000,
-	dir => "$tmp/relay", send => sub { push @toPhone, shift } })->start;
+	dir => "$tmp/relay", send => sub { push @toPhone, shift }, streams => sub { $streams } })->start;
 
 my ($lyrion) = map { $_->[1] } @Slim::Networking::Async::OPENED;
 ok($lyrion, 'connected to Lyrion\'s Slimproto port');
@@ -96,9 +97,9 @@ subtest 'Lyrion asks for the name' => sub {
 
 # A phone that keeps tracks ahead (PhoneFiles.pm identify): a track the plugin holds whole goes by its id and Lyrion's
 # stream is let go; one not ready yet is the player's bytes, as before.
-subtest 'by its id once ready, else the bytes' => sub {
-	my $ready = 1;
-	$relay->{identify} = sub { $_[1]->('42', 0, $ready, 'opus128') };
+subtest 'by its id from its start, part-way once ready, else the bytes' => sub {
+	my ($ready, $at) = (1, 0);
+	$relay->{identify} = sub { $_[1]->('42', $at, $ready, 'opus128') };
 	@toPhone = ();
 	my %was = map { ("$_->[1]" => 1) } @Slim::Networking::Async::OPENED;
 	toPlayer('strm', strm());
@@ -115,16 +116,32 @@ subtest 'by its id once ready, else the bytes' => sub {
 	is_deeply([events(fromPlayer())], ['STMs', 'DSCO', 'STMd'], 'started from its id: STMs, DSCO, STMd');
 	close $track;
 
+	# Not made yet, from its start: by its id all the same (the plugin sends it as it is made, PhoneStream.pm).
 	$ready = 0;
-	@toPhone = ();
-	%was = map { ("$_->[1]" => 1) } @Slim::Networking::Async::OPENED;
-	toPlayer('strm', strm(autostart => '0'));
-	($track) = map { $_->[1] } grep { $_->[0]{PeerPort} == 9000 && !$was{"$_->[1]"} } @Slim::Networking::Async::OPENED;
-	($add) = grep { $_->{cmd} eq 'add' } @toPhone;
-	is_deeply([ $add->{track_id}, ${ $add->{ready} } ], ['42', 0], 'not ready: named, but not ready');
-	syswrite($track, "HTTP/1.0 200 OK\r\nContent-Type: audio/flac\r\n\r\nfLaC" . ('y' x 100));
-	Slim::Networking::Select::readable($_->[0]) for grep { $_->[0] != $relay->{sock} } values %Slim::Networking::Select::READ;
-	ok(!$relay->item($add->{seq}, 0)->{failed} && $relay->item($add->{seq}, 0)->{size} == 104, 'the player\'s bytes read for the phone');
+	my $start = sub {
+		@toPhone = ();
+		%was = map { ("$_->[1]" => 1) } @Slim::Networking::Async::OPENED;
+		toPlayer('strm', strm(autostart => '0'));
+		($track) = map { $_->[1] } grep { $_->[0]{PeerPort} == 9000 && !$was{"$_->[1]"} } @Slim::Networking::Async::OPENED;
+		($add) = grep { $_->{cmd} eq 'add' } @toPhone;
+		syswrite($track, "HTTP/1.0 200 OK\r\nContent-Type: audio/flac\r\n\r\nfLaC" . ('y' x 100));
+		Slim::Networking::Select::readable($_->[0]) for grep { $_->[0] != $relay->{sock} } values %Slim::Networking::Select::READ;
+	};
+	$start->();
+	is_deeply([ $add->{track_id}, ${ $add->{ready} } ], ['42', 0], 'not ready: named, not ready');
+	ok($relay->item($add->{seq}, 0)->{failed}, '…from its start: by its id all the same, Lyrion\'s stream let go');
+	close $track;
+	# An older app (it didn't say it streams at hello): the player's bytes, as before.
+	$streams = 0;
+	$start->();
+	ok(!$relay->item($add->{seq}, 0)->{failed} && $relay->item($add->{seq}, 0)->{size} == 104, 'an older app, not ready: the player\'s bytes read for it');
+	close $track;
+	$streams = 1;
+	# Part-way into a track not made whole: nothing to seek in, so the player's bytes.
+	$at = 61_500;
+	$start->();
+	is($add->{start_ms}, 61_500, 'part-way, not ready: where it starts said');
+	ok(!$relay->item($add->{seq}, 0)->{failed} && $relay->item($add->{seq}, 0)->{size} == 104, '…the player\'s bytes read for the phone');
 	close $track;
 	delete $relay->{identify};
 };

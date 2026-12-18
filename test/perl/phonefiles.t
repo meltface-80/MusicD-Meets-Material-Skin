@@ -129,7 +129,7 @@ subtest 'identify' => sub {
 	$streaming = bless { track => $tracks{2}, seek => undef }, 'Song';
 	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 0, 0, sub {});
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, $cb);
-	is_deeply(\@said, [undef], 'a phone keeping none ahead: the player\'s bytes');
+	is_deeply(\@said, ['2', 0, 0, 'orig'], 'a phone keeping none ahead: by its id all the same, never "ready" (no form said)');
 	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 2, 0, sub {});
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, $cb);
 	is_deeply(\@said, ['2', 0, 1, 'orig'], 'the file itself: ready, by its id');
@@ -137,6 +137,9 @@ subtest 'identify' => sub {
 	$streaming = bless { track => $tracks{4}, seek => undef }, 'Song';
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, $cb);
 	is_deeply(\@said, ['4', 0, 0, 'opus128'], 'its Opus not made yet: not ready');
+	is_deeply([ map { [ $_->[2] =~ m{/(\d+-128\.ogg)$} ] } grep { $_->[2] =~ m{/4-128\.ogg$} } @makes ], [ ['4-128.ogg'] ], '…and its making begun now (the phone fetches it as it is made)');
+	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, $cb);
+	is(scalar(grep { $_->[2] =~ m{/4-128\.ogg$} } @makes), 1, '…once, whoever asks again');
 	$streaming = bless { track => $tracks{2}, seek => { timeOffset => 61.5 } }, 'Song';
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, $cb);
 	is_deeply(\@said, ['2', 61500, 1, 'opus128'], 'a seek: where it starts');
@@ -152,7 +155,7 @@ subtest 'a hello forgets the form asked before' => sub {
 	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 2, 0, sub {});
 	Plugins::MaterialSkin::Away::PhoneFiles::forget($PL);
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, sub { @said = @_ });
-	is_deeply(\@said, [undef], 'nothing told by id: the player\'s bytes, in the form the phone asks them in');
+	is_deeply([ @said[0, 2, 3] ], ['2', 0, 'orig'], 'by its id, never "ready" in the form forgotten: the phone fetches it in its own');
 	Plugins::MaterialSkin::Away::PhoneFiles::ahead($client, 2, 96, sub {});
 	Plugins::MaterialSkin::Away::PhoneFiles::identify($client, 1, sub { @said = @_ });
 	is($said[3], 'opus96', 'asked again: its new form');

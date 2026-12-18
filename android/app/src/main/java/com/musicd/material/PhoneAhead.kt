@@ -17,8 +17,11 @@ import java.util.concurrent.atomic.AtomicInteger
  * NO RACES: one thread asks and fetches, one ask at a time, in order; an ask made while one waits to run is the same
  * ask; a newer ask ends an older run between tracks (part-way into one only when the form changed: Reach.form); what
  * the relay reads ([plan]) is one value, replaced whole.
+ * THE PLAYING TRACK FIRST (Mallard's): each track ahead waits while the player is short of what it plays ([waits]:
+ * CachePlan.aheadWaits), so a weak signal goes to what is heard.
  */
-internal class PhoneAhead(private val c: Context, private val playerId: String, private val cache: TrackCache) {
+internal class PhoneAhead(private val c: Context, private val playerId: String, private val cache: TrackCache,
+    private val waits: () -> Boolean = { false }) {
     /** Lyrion's order after [askedAt] (the track playing when asked), for playing on by itself (OfflineQueue). */
     data class Plan(val order: List<String>, val askedAt: String?, val names: Map<String, AheadAnswer.Names> = emptyMap())
 
@@ -63,6 +66,7 @@ internal class PhoneAhead(private val c: Context, private val playerId: String, 
         }
         // Each one held in no form it may play (CachePlan.toFetch: away, a file from home plays on) fetched in [form].
         for (id in CachePlan.toFetch(ids, form, cache::holds)) {
+            while (waits() && gen.get() == mine && !stopped) runCatching { Thread.sleep(500) }.onFailure { return }
             if (gen.get() != mine || stopped) return
             // given up part-way once the form has changed (the phone left Lyrion's subnet): never the file over mobile data
             cache.fetch(base, PhoneStream.filePath(id, form), CachePlan.key(id, form)) { stopped || Reach.form(c) != form }

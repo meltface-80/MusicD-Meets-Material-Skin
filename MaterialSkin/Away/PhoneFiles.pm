@@ -4,13 +4,14 @@ package Plugins::MaterialSkin::Away::PhoneFiles;
 # phone that caches more asks how many and in which form (/phone/ahead), and from then on the plugin keeps that many
 # tracks past the playing one READY — the library file itself, or its Opus made once by the opus helper (never on
 # Lyrion's thread) and kept in <Lyrion's cache>/musicd-away-phone, 2 GB at most, the least recently used going first —
-# again each time Lyrion moves on. The phone fetches each by its id (/phone/file) into its own cache, and plays a track
-# by its id when the plugin holds it whole (identify, for the relay's add); else it plays the player's bytes as before.
+# again each time Lyrion moves on. The phone fetches each by its id (/phone/file) into its own cache, and plays every
+# library track by its id (identify, for the relay's add; Mallard's): one not made yet is sent as it is made
+# (PhoneStream.pm); only a start part-way into one not made whole plays the player's bytes.
 # Streaming services' tracks aren't kept ahead: the phone plays them as the player's bytes.
 # NO RACES: a phone has ONE want, changed in place; each keeping run carries the want's generation and stops when a
 # newer one began; one making per file (its waiters share it); the Opus is renamed into place whole by its helper.
 #   init($log), ahead($client, $count, $opus, $cb, $have), forget($player), identify($client, $fresh, $cb), ready($id, $opus),
-#   serve($id, $opus, $send), at($client, $trackId, $ms, $playing, $cb)
+#   serve($id, $opus, $send), prepare($id, $opus, $done), growing($out), at($client, $trackId, $ms, $playing, $cb)
 #   own($row), playingOf($rows), idsAhead($rows), namesAhead($rows), queueIndexOf($rows, $id), mimeOf($type)   (pure)
 
 use strict;
@@ -27,6 +28,8 @@ my $log;
 our $DIR;     # where the Opus are kept (init; a test sets its own)
 my %want;     # player id → { player, count, opus, at, gen, have }
 my %making;   # Opus file → [ waiters ] while its helper runs
+my %grow;     # Opus file → { path, gen } while its helper writes it (readable as it grows: PhoneStream.pm)
+my $GEN = 0;  # each making's own number: an answer begun on one growing file never goes on with another
 
 sub init {
 	$log = shift;
@@ -182,21 +185,27 @@ sub prepare {
 	return $done->() unless Plugins::MaterialSkin::Away::Opus::canMake($type);
 	my $waiting = $making{$out} = [$done];
 	my $began = Time::HiRes::time();
+	$grow{$out} = { path => "$out.part", gen => ++$GEN };   # the helper writes "<out>.part", renamed when whole
 	Plugins::MaterialSkin::Away::Opus::make($type, $path, $out, sub {
 		my ($ok, $why) = @_;
-		delete $making{$out};
+		delete $making{$out}; delete $grow{$out};
 		if ($ok) { $log->info(sprintf('phone: track %s made Opus in %.1f s', $id, Time::HiRes::time() - $began)) if $log; _prune() }
 		else { $log->warn("phone: no Opus for track $id: " . ($why // '?')) if $log }
 		$_->($ok ? ($out, 'audio/ogg') : ()) for @$waiting;
 	}, undef, $opus);
 }
 
-# Which track Lyrion streams to the relay player [client] (Relay.pm, at its strm s), for a phone that keeps tracks
-# ahead: [cb]->(id, start ms, ready, form) — undef for none (not a library file, a start Lyrion names only by bytes, or
-# a phone that keeps none ahead: it plays the player's bytes).
+# The Opus being made for [out] now: { path, gen } (its growing file, and that making's number), or undef.
+sub growing { my $g = $grow{ shift // '' }; $g ? { %$g } : undef }
+
+# Which track Lyrion streams to the relay player [client] (Relay.pm, at its strm s): [cb]->(id, start ms, ready, form) —
+# undef for none (not a library file, or a start Lyrion names only by bytes). EVERY library track is told by its id
+# (Mallard's): the phone plays it from its cache, else from the plugin as it is made (PhoneStream.pm), never waiting for
+# Lyrion's whole stream and its Opus. [ready]: made whole in the form the phone keeps (a start part-way can seek in it);
+# that form's making begins now for the playing one too, so the phone's fetch finds it under way.
 sub identify {
 	my ($client, $fresh, $cb) = @_;
-	my $w = $want{ $client->id } or return $cb->(undef);
+	my $w = $want{ $client->id };
 	my $song = eval { $client->streamingSong };
 	my $track = $song && eval { $song->currentTrack } or return $cb->(undef);
 	my $seek = eval { $song->seekdata };
@@ -207,7 +216,10 @@ sub identify {
 	}
 	my $id = own({ id => eval { $track->id }, url => eval { $track->url } // '', remote => eval { $track->remote } ? 1 : 0 });
 	return $cb->(undef) unless defined $id;
-	$cb->($id, $startMs, ready($id, $w->{opus}), Plugins::MaterialSkin::Away::Opus::form($w->{opus}));
+	my $opus = $w ? $w->{opus} : 0;
+	my $isReady = $w ? ready($id, $opus) : 0;   # no form said yet: never "ready" (the relay keeps Lyrion's stream for a start part-way)
+	prepare($id, $opus, sub {}) if $w && $opus && !$isReady;
+	$cb->($id, $startMs, $isReady, Plugins::MaterialSkin::Away::Opus::form($opus));
 }
 
 # Track [id] for the phone: ready now, or once made (WAIT_MAKE at most). [send]->(code, path, type, why).

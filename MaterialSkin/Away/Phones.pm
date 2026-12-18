@@ -6,7 +6,7 @@ package Plugins::MaterialSkin::Away::Phones;
 # plays them one item per track — the file itself (bit-perfect) or Opus, as it asks per track. Its volume is the phone's
 # own (the player is fixed at 100% here). The player's commands reach the phone over its event channel (SSE, events()).
 #   macFor($deviceId), isPhonePlayer($id)          pure (lib/plugin-parity-relay.test.js)
-#   hello({deviceId, name, ip, maxRate}), bye($id, $now), events($id, $httpClient, $response), report($id, $ev),
+#   hello({deviceId, name, ip, maxRate, streams}), bye($id, $now), events($id, $httpClient, $response), report($id, $ev),
 #   relayOf($id), playerFor($ip), list(), nameOf($id), say($id, $text), resumesInPlace($id), levelOf($id), setVolume($id, $q)
 
 use strict;
@@ -60,7 +60,8 @@ sub _start {
 		send => sub { _tell($p, shift) },
 		stalled => sub { _stalled($id) },
 		# which track each is, for a phone that keeps tracks ahead (PhoneFiles.pm): played by its id when it is ready
-		identify => sub { my $c = Slim::Player::Client::getClient($id) or return $_[1]->(undef); Plugins::MaterialSkin::Away::PhoneFiles::identify($c, @_) } })->start;
+		identify => sub { my $c = Slim::Player::Client::getClient($id) or return $_[1]->(undef); Plugins::MaterialSkin::Away::PhoneFiles::identify($c, @_) },
+		streams => sub { $p->{streams} } })->start;
 	$log->info("phone player \"$p->{name}\" ($id) started") if $log;
 	_up($id, 10);
 }
@@ -109,6 +110,7 @@ sub _halt { my $p = shift; if (my $r = delete $p->{relay}) { $r->stop } }
 
 # A phone said hello (at home or away): its player, started if it isn't. [maxRate] is the highest rate it takes (its USB
 # DAC's); a change of it says hello to Lyrion again with the new one. [ip]: the tailnet address it came in on (away).
+# [streams]: it plays a track by its id as the plugin makes it (PhoneStream.pm; an older app plays the player's bytes).
 sub hello {
 	my $h = shift;
 	my $id = macFor($h->{deviceId});
@@ -116,7 +118,7 @@ sub hello {
 	my $rate = int($h->{maxRate} || 0) || 192000; $rate = 44100 if $rate < 44100; $rate = 768000 if $rate > 768000;
 	my $p = $phones{$id} ||= { id => $id, name => $name, ip => undef, seen => 0, maxRate => $rate, events => {} };
 	$p->{leaving} = 0;   # back before its bye finished (the network flapping at the door): kept, as it was
-	$p->{seen} = time(); $p->{ip} = $h->{ip}; $p->{name} = $names{$id} = $name;
+	$p->{seen} = time(); $p->{ip} = $h->{ip}; $p->{name} = $names{$id} = $name; $p->{streams} = $h->{streams} ? 1 : 0;
 	if ($p->{maxRate} != $rate) { _halt($p); $p->{maxRate} = $rate }
 	_start($p);
 	return { player_id => $id, name => $name, mode => 'exact' };

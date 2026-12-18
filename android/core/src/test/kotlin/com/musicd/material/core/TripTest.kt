@@ -17,6 +17,21 @@ class TripTest {
         assertEquals(Act.NONE, t.decided(AWAY, 6 * min))   // still away: once a trip
     }
 
+    @Test fun aMomentAwayIsNoTrip() {
+        // The owner's log: a 13 s Wi-Fi drop. The take waits SETTLE_MS; home first, it is for a trip that is over.
+        val t = Trip()
+        t.decided(HOME, 0)
+        assertEquals(Act.TAKE, t.decided(AWAY, min))
+        val n = t.trip()
+        assertEquals(true, t.going(n))
+        assertEquals(Act.NONE, t.decided(HOME, min + 13_000))    // back: nothing taken, so nothing given
+        assertEquals(false, t.going(n))
+        assertEquals(Act.TAKE, t.decided(AWAY, min + 20_000))    // away again: a new trip, its own take
+        assertEquals(false, t.going(n))                          // …never the old one's
+        assertEquals(true, t.going(t.trip()))
+        assertEquals(true, t.decided(NONE, min + 25_000) == Act.NONE && t.going(t.trip()))   // no way between: still going
+    }
+
     @Test fun noWayBetweenIsStillLeaving() {
         val t = Trip()
         t.decided(HOME, 0)

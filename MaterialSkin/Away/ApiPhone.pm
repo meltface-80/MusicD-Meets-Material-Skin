@@ -1,7 +1,8 @@
 package Plugins::MaterialSkin::Away::ApiPhone;
 
 # THIS PHONE AS ONE OF LYRION'S PLAYERS (Mallard's ApiPhone.pm, its relay half). Its player: Phones.pm, Relay.pm.
-#   POST /musicd/api/phone/hello  {device_id, name, max_rate} → {player_id, name, mode, away}: its player, started
+#   POST /musicd/api/phone/hello  {device_id, name, max_rate, streams} → {player_id, name, mode, away, streams}: its player,
+#        started ([streams] true: the phone plays a track by its id as it is made, and the plugin sends one so: PhoneStream.pm)
 #   POST /musicd/api/phone/bye    {player_id}       → its player stopped (paused first if Lyrion has it playing)
 #   GET  /musicd/api/phone/events?player_id=        → the player's commands for the phone (Server-Sent Events)
 #   POST /musicd/api/phone/report {player_id, ev, seq, ms, playing, form, volume, muted} → what the phone plays (and its own level)
@@ -13,14 +14,16 @@ package Plugins::MaterialSkin::Away::ApiPhone;
 #   GET  /musicd/api/phone/ahead?player_id=&count=[&q=opus][&have=id,id] → { tracks: [{ id, title, artist, album }], playing }: the
 #        next [count] library tracks after the playing one (named too, when a file), in Lyrion's play order; from then on the
 #        plugin keeps that many ready, but for those the phone already holds ([have]: a file from home plays on away)
-#   GET  /musicd/api/phone/file?id=[&q=opus]        → the track itself (bit-perfect) or its Opus, once ready (3 minutes at
-#        most), Range by Lyrion's own sender
+#   GET  /musicd/api/phone/file?id=[&q=opus]        → the track itself (bit-perfect) or its Opus; an Opus not made yet and
+#        read from its start is sent AS IT IS MADE (PhoneStream.pm); a Range waits for the whole file (3 minutes at most),
+#        sent by Lyrion's own sender
 #   POST /musicd/api/phone/at {player_id, track_id, ms, playing} → Lyrion goes where the phone got to while it played on
 #        from its cache by itself
 
 use strict;
 use Plugins::MaterialSkin::Away::Opus;
 use Plugins::MaterialSkin::Away::PhoneFiles;
+use Plugins::MaterialSkin::Away::PhoneStream;
 use Plugins::MaterialSkin::Away::Phones;
 
 sub routes { ('phone/events' => \&_events, 'phone/track' => \&_track, 'phone/ahead' => \&_ahead, 'phone/file' => \&_file,
@@ -38,9 +41,10 @@ sub _hello {
 	my $dev = $q->{device_id} // ''; $dev =~ s/^\s+|\s+$//g;
 	return $done->(400, { error => 'device_id required' }) unless Plugins::MaterialSkin::Away::Phones::okDevice($dev);
 	my $via = $Plugins::MaterialSkin::Away::Api::VIA;   # over the tailnet (Listener.pm): away from home
-	my $out = Plugins::MaterialSkin::Away::Phones::hello({ deviceId => $dev, name => $q->{name}, maxRate => $q->{max_rate}, ip => $via });
+	my $out = Plugins::MaterialSkin::Away::Phones::hello({ deviceId => $dev, name => $q->{name}, maxRate => $q->{max_rate}, ip => $via,
+		streams => $q->{streams} ? 1 : 0 });
 	Plugins::MaterialSkin::Away::PhoneFiles::forget($out->{player_id});   # its form asked anew (PhoneFiles.pm)
-	$done->(200, { %$out, away => $via ? \1 : \0 });
+	$done->(200, { %$out, away => $via ? \1 : \0, streams => \1 });   # it sends a track by its id as it is made (PhoneStream.pm)
 }
 
 sub _bye { my ($q, $done) = @_; $done->(200, { ok => Plugins::MaterialSkin::Away::Phones::bye('' . ($q->{player_id} // '')) ? \1 : \0 }) }
@@ -95,11 +99,18 @@ sub _ahead {
 
 sub _file {
 	my ($q, $done) = @_;
-	Plugins::MaterialSkin::Away::PhoneFiles::serve(_q($q->{id}), _opus($q), sub {
+	my ($id, $opus) = (_q($q->{id}) // '', _opus($q));
+	return $done->(200, { __raw => sub { Plugins::MaterialSkin::Away::PhoneStream::send($id, $opus, @_) } }) if streams($id, $opus, _range());
+	Plugins::MaterialSkin::Away::PhoneFiles::serve($id, $opus, sub {
 		my ($code, $path, $type, $why) = @_;
 		$path ? $done->($code, { __file => $path, type => $type }, { 'X-Content-Type-Options' => 'nosniff' }) : $done->($code, { error => $why });
 	});
 }
+
+# Whether /phone/file sends track [id] in form [opus] as it is made: its Opus, not made yet, read from its start ([range]
+# none: a seek needs the whole file's length).
+sub streams { my ($id, $opus, $range) = @_; return $opus && $id =~ /^\d+$/ && !(defined $range && length $range) && !Plugins::MaterialSkin::Away::PhoneFiles::ready($id, $opus) ? 1 : 0 }
+sub _range { my $r = $Plugins::MaterialSkin::Away::Api::REQUEST; $r ? scalar $r->header('Range') : undef }
 
 sub _at {
 	my ($q, $done) = @_;
