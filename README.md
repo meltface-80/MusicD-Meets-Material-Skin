@@ -36,6 +36,19 @@ add to its home screen or its menus, such as Listen Later) keeps working. Only t
 It installs **as Material**, replacing the stock skin, so don't install stock Material alongside it. Updates come
 through Lyrion's plugin manager.
 
+## Uninstall
+
+This plugin **is** Material: it takes the official Material Skin's place, under its name, so that Material's own
+features, UI and UX carry over 1:1 as far as possible (and the plugins built on Material keep working). So removing it
+removes Material too: **to get the Material skin back, add the official Material Skin plugin again.**
+
+1. In **Settings → Manage Plugins**, untick **MusicD meets Material** and click **Apply**.
+2. Under **Additional Repositories**, delete this repository's address and click **Apply**. While it is listed,
+   Lyrion keeps offering this plugin in Material's place instead of the official one.
+3. Restart Lyrion.
+4. Back in **Settings → Manage Plugins**, tick the official **Material Skin**, click **Apply**, and restart Lyrion.
+5. Clear your browser's (or the home-screen app's) website data once, so the stock look loads.
+
 ## Android app
 
 Download **MusicD-Material-1.1.15.apk** from the
