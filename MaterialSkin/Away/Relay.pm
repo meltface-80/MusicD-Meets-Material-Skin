@@ -11,7 +11,7 @@ package Plugins::MaterialSkin::Away::Relay;
 # then sent STMs, DSCO, STMd. A track queued behind one playing sends them as soon as it is fully read.
 # Every socket is non-blocking and registered "idle" (it runs while Lyrion is busy in a scan, as its own players' do);
 # the stream request goes in ONE write (Lyrion reads an HTTP request blocking, 10 s, when it comes in pieces).
-#   new({ mac, name, maxRate, dir, log, send(ev), stalled(), identify(fresh, cb(id|undef, start ms, ready, form)) })
+#   new({ mac, name, maxRate, dir, log, send(ev), stalled(), identify(fresh, cb(id|undef, start ms, ready, form)), streams() })
 #   ->start, ->stop, ->phoneEvent({ ev, seq, ms, playing, form }), ->item(seq, opus), ->whole(seq, opus, ms, cb(ok)) —
 #   [opus] 0 the file, else the Opus bitrate (256, 128, 96: item 177) —
 #   ->quiet (seconds since the phone was heard), ->nowPlaying, ->playing, ->holdsCurrent
@@ -206,10 +206,11 @@ sub _stream {
 		$self->{send}->({ cmd => 'add', seq => 0 + $n, mime => $it->{mime}, fresh => $it->{start} ? \1 : \0,
 			play => ($it->{autostart} == 1 || $it->{autostart} == 3) ? \1 : \0, gain_db => $it->{gainDb}, track_id => $id,
 			start_ms => 0 + $startMs, ready => $ready ? \1 : \0, ($id ? (form => $form // 'orig') : ()) });
-		# THE PLUGIN PLAYS IT, NOT LYRION: a track the plugin holds WHOLE in the phone's form (PhoneFiles.pm) is played by
-		# its id — from the phone's cache, or fetched by id — and needs nothing of Lyrion's stream: let go as soon as Lyrion
-		# answers (or now, if it has). One not ready yet is the player's bytes, as before.
-		if ($id && $ready) { $it->{byId} = 1; $self->_fromPlugin($it) if $it->{answered} }
+		# THE PLUGIN PLAYS IT, NOT LYRION (Mallard's): a track with an id is played by it — from the phone's cache, else from
+		# the plugin as it is made (PhoneStream.pm) — from its start for a phone that takes one so ([streams]: it said so at
+		# hello; an older app asks for the bytes), part-way only into a file made whole ([ready]); it needs nothing of
+		# Lyrion's stream: let go as soon as Lyrion answers (or now, if it has). Else the player's bytes.
+		if ($id && ($ready || (!$startMs && $self->{streams} && $self->{streams}->()))) { $it->{byId} = 1; $self->_fromPlugin($it) if $it->{answered} }
 	};
 	return $add->(undef) unless $self->{identify};
 	Slim::Utils::Timers::setTimer($it, Time::HiRes::time() + 1.5, \&_late, $add);

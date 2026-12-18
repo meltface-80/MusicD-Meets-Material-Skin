@@ -15,13 +15,16 @@ class TrackCache(context: Context) {
     val dir = File(context.applicationContext.cacheDir, "ahead").apply { mkdirs() }
 
     fun file(key: String): File? = CachePlan.fileName(key)?.let { File(dir, it) }
+    /** Where the playing track [key] is written as it plays (PlayKeeping), until it is whole. */
+    fun playFile(key: String): File? = CachePlan.fileName(key)?.let { File(dir, "$it.play") }
     fun holds(key: String): Boolean = file(key)?.isFile == true
     /** Played now: the last to go when room is made. */
     fun touch(key: String) { file(key)?.setLastModified(System.currentTimeMillis()) }
 
-    private fun kept(): List<File> = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }.orEmpty()
+    private fun writing(n: String) = n.endsWith(".part") || n.endsWith(".play")
+    private fun kept(): List<File> = dir.listFiles()?.filter { it.isFile && !writing(it.name) }.orEmpty()
     fun used(): Long = kept().sumOf { it.length() }
-    fun clear() { dir.listFiles()?.forEach { if (!it.name.endsWith(".part")) it.delete() } }
+    fun clear() { dir.listFiles()?.forEach { if (!writing(it.name)) it.delete() } }
 
     /** Track [id]'s cover (the lock screen's, while the phone plays on by itself). */
     fun coverFile(id: String): File? = if (TrackSource.okId(id)) File(dir, "c$id.jpg") else null
@@ -52,6 +55,9 @@ class TrackCache(context: Context) {
 
     /** Room made under [cap] bytes, the least recently used first, never one of [keep] (keys); a cover goes with its track. */
     fun trim(cap: Long, keep: Set<String>, keepCovers: Set<String> = emptySet()) {
+        // a playing track's keeping left (the player moved on part-way): let go once nothing has been written to it a while
+        val stale = System.currentTimeMillis() - 30 * 60_000L
+        dir.listFiles()?.forEach { if (it.name.endsWith(".play") && it.lastModified() < stale) it.delete() }
         val names = keep.mapNotNull { CachePlan.fileName(it) }.toSet()
         val files = kept().filterNot { it.name.startsWith("c") }.associateBy { it.name }
         for (n in CachePlan.trim(files.values.map { CachePlan.Kept(it.name, it.length(), it.lastModified()) }, cap, names)) files[n]?.delete()

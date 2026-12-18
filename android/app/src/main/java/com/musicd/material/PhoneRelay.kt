@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import com.musicd.material.core.CachePlan
 import com.musicd.material.core.NowPlaying
 import com.musicd.material.core.OfflineQueue
+import com.musicd.material.core.PausedLoss
 import com.musicd.material.core.PhoneReport
 import com.musicd.material.core.PhoneStream
 import com.musicd.material.core.RelayCommand
@@ -29,7 +30,8 @@ import java.util.concurrent.Executors
  * This phone's player (Mallard's PhoneRelay, its relay half): the plugin's relay player hands the phone each track Lyrion
  * plays, and this plays them — one ExoPlayer item per track, so gapless — telling the plugin what it plays (started,
  * where it is, the end), which the plugin tells Lyrion. Each track comes from the phone's cache when it holds it whole
- * (PhoneAhead), else the plugin's by its id when the plugin holds it whole, else the player's bytes: the file itself (on
+ * (PhoneAhead), else the plugin's by its id (Mallard's: sent as it is made, from its start; part-way only once the
+ * plugin holds it whole: TrackSource.of), else the player's bytes: the file itself (on
  * Lyrion's own subnet always) or, anywhere else with Opus chosen, its Opus (Reach.form) — decided as it is queued, so a
  * track keeps the form it started in; one still waiting behind it is queued again in the new form ([reform]).
  * PLAYING ON (Mallard's offline mode): while the event channel is down the phone plays on by itself from its cache, in
@@ -52,7 +54,14 @@ internal class PhoneRelay(
     /** While the channel is down: what the phone plays by itself, for the lock screen ([inTouch]: back). Main thread. */
     private val playingOn: (NowPlaying, File?) -> Unit = { _, _ -> },
     private val inTouch: () -> Unit = {},
+    /** A track by its id: fetched with longer patience, and kept as it plays (PhoneService.byId). */
+    private val byIdSources: MediaSource.Factory = sources,
+    /** Whether the plugin sends a track by its id as it is made (hello): every library track then plays by its id. */
+    private val streams: () -> Boolean = { false },
 ) {
+    /** Whether the tracks ahead wait for the playing one (CachePlan.aheadWaits), looked at each second. */
+    @Volatile var aheadWaits = true
+        private set
     private val main = Handler(Looper.getMainLooper())
     private val reports = Executors.newSingleThreadExecutor()
     @Volatile private var running = true
@@ -88,13 +97,21 @@ internal class PhoneRelay(
             val s = seq()
             val why = "track #$s couldn't play (${error.errorCodeName}: ${error.cause?.message})"
             PageLog.event("player: $why")   // in the app's own log too: the one the owner can save and send
+            if (fromLyrion(why)) return
+            // Mallard's PausedLoss: its connection lost while paused (the Wi-Fi left behind) is kept where it was; Play
+            // loads it again the new way ("resume"). Never skipped, nor told to Lyrion as failed.
+            if (PausedLoss.keep(error.errorCode, player.playWhenReady)) { note("$why; kept, paused: Play loads it again"); return }
             note("$why; skipped")
             report("failed", s, 0, false)
             if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare() }
         }
     }
     private val ticker = object : Runnable {
-        override fun run() { volume.hold(); if (player.isPlaying) pos(); main.postDelayed(this, 1000) }
+        override fun run() {
+            volume.hold(); if (player.isPlaying) pos()
+            aheadWaits = CachePlan.aheadWaits(aheadWaits, player.playbackState == Player.STATE_BUFFERING, player.isLoading, player.totalBufferedDuration)
+            main.postDelayed(this, 1000)
+        }
     }
 
     fun start() {
@@ -252,7 +269,7 @@ internal class PhoneRelay(
     fun ownButton(b: String, ms: Long) {
         if (!running) return
         when (b) {
-            "play" -> player.play()
+            "play" -> { if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) player.prepare(); player.play() }
             "pause" -> player.pause()
             "next" -> { extend(); if (player.hasNextMediaItem()) player.seekToNextMediaItem() }
             "previous" -> player.seekToPrevious()
@@ -314,7 +331,7 @@ internal class PhoneRelay(
 
     private fun source(c: RelayCommand): Queued {
         val mine = form()
-        val src = if (cache == null) TrackSource.Bytes else TrackSource.of(c, mine, cache::holds)
+        val src = if (cache == null) TrackSource.Bytes else TrackSource.of(c, mine, cache::holds, streams())
         val (uri, f) = when (src) {
             is TrackSource.Cache -> Uri.fromFile(cache!!.file(src.key)!!).toString() to src.key.substringAfter(':')
             is TrackSource.ById -> PhoneStream.filePath(src.trackId, src.form) to src.form
@@ -324,7 +341,30 @@ internal class PhoneRelay(
         val mime = if (f != "orig") "audio/ogg" else if (src == TrackSource.Bytes) c.mime else ""
         val item = MediaItem.Builder().setUri(uri).setMediaId(c.seq.toString()).apply { if (mime.isNotEmpty()) setMimeType(mime) }.build()
         if (src is TrackSource.Cache) cache?.touch(src.key)
-        return Queued(sources.createMediaSource(item), f, src)
+        return Queued((if (src is TrackSource.ById) byIdSources else sources).createMediaSource(item), f, src)
+    }
+
+    /**
+     * The playing track's copy on the phone couldn't play (Mallard's fallback): let go, and the track fetched from Lyrion
+     * instead (by its id, or the player's bytes), from where it was. True when it was one; once only (its copy is gone).
+     */
+    private fun fromLyrion(why: String): Boolean {
+        val r = raw()
+        if (r <= 0) return false   // the phone's own, playing on by itself: nothing of Lyrion's to fetch
+        val c = adds[r] ?: return false
+        val k = keys.remove(r) ?: return false
+        cache?.file(k)?.delete()
+        val q = source(c)
+        val i = player.currentMediaItemIndex
+        val at = player.currentPosition.coerceAtLeast(0)
+        val play = player.playWhenReady
+        player.removeMediaItem(i)
+        player.addMediaSource(i, q.source)
+        forms[r] = q.f
+        q.key?.let { keys[r] = it }
+        player.seekTo(i, at); player.prepare(); player.playWhenReady = play
+        note("$why; its copy on the phone let go, fetched from Lyrion")
+        return true
     }
 
     private fun add(c: RelayCommand) {

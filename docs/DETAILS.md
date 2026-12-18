@@ -23,10 +23,15 @@ look (its dark glass, red accent and bold headers), and brings Mallard's away-fr
   to play from the same place (that zone optionally stopped); home again, the phone's queue goes to a zone of your
   choice, ready to play, unless it is playing. The phone's own music is never stopped. The phone is one zone, home and
   away: when it was the zone that played last at home, leaving home takes nothing and its own queue goes on with it.
+  The queue is taken once the phone has been away 20 seconds, so a Wi-Fi drop of a few seconds takes nothing.
 - **Tracks kept ahead, and playing on without a signal.** Settings → This phone → Tracks kept ahead (none, 3, 5, 10 or
   20; 5 unless chosen): Lyrion keeps the next tracks of its queue ready (the file, or its Opus made by a helper) and
   the phone fetches each whole into its own cache (1 to 8 GB, the least recently played going first), so they start at
-  once. Leaving home with tracks fetched as files, the phone plays those on from its cache and fetches the Opus only
+  once. Every library track plays by its id (as in Mallard): from the phone's cache when it holds it, else from the
+  plugin, which sends the Opus as its helper makes it, so a track not made yet starts in a second or two; the phone
+  keeps one it played whole in its cache, and fetches the playing track first, the tracks ahead once it has enough
+  of it. A track whose connection is lost while paused waits for Play. Leaving home with tracks fetched as files, the
+  phone plays those on from its cache and fetches the Opus only
   of tracks it doesn't hold, so Lyrion makes the Opus only as the files from home run out. When the signal goes the
   phone plays on from them in Lyrion's order, the lock screen showing each with its cover; back in touch, Lyrion picks
   up where the phone got to. Library tracks only: a streaming service's track comes as it plays.

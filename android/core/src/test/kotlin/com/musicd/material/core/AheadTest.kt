@@ -86,6 +86,52 @@ class AheadTest {
         assertEquals(TrackSource.Cache("t42:orig"), TrackSource.of(homeAsk, "opus96", setOf("t42:orig")::contains))
     }
 
+    @Test fun byIdFromItsStartWhenThePluginStreams() {
+        // Mallard's: every library track by its id from its start — the plugin sends it as it is made (PhoneStream.pm).
+        val notReady = add("""{"cmd":"add","seq":1,"track_id":"42","ready":false,"form":"orig"}""")
+        val partWay = add("""{"cmd":"add","seq":1,"track_id":"42","start_ms":61500,"ready":false,"form":"opus96"}""")
+        val partWayReady = add("""{"cmd":"add","seq":1,"track_id":"42","start_ms":61500,"ready":true,"form":"opus96"}""")
+        val none = emptySet<String>()::contains
+        assertEquals(TrackSource.ById("42", "opus96"), TrackSource.of(notReady, "opus96", none, streams = true))
+        assertEquals("at home: the file itself, by its id", TrackSource.ById("42", "orig"), TrackSource.of(notReady, null, none, streams = true))
+        assertEquals("part-way, not made whole: nothing to seek in, the bytes", TrackSource.Bytes, TrackSource.of(partWay, "opus96", none, streams = true))
+        assertEquals(TrackSource.ById("42", "opus96"), TrackSource.of(partWayReady, "opus96", none, streams = true))
+        assertEquals("an older plugin (it didn't say it streams): the bytes", TrackSource.Bytes, TrackSource.of(notReady, "opus96", none))
+        assertEquals(TrackSource.Cache("t42:opus96"), TrackSource.of(partWay, "opus96", setOf("t42:opus96")::contains, streams = true))
+    }
+
+    @Test fun thePlayingTrackFirst() {
+        assertTrue(CachePlan.aheadWaits(false, true, true, 60_000))     // the player waits for data: they wait
+        assertTrue(CachePlan.aheadWaits(false, true, false, 0))
+        assertTrue(CachePlan.aheadWaits(true, false, true, 29_999))     // waiting: until 30 s is held
+        assertFalse(CachePlan.aheadWaits(true, false, true, 30_000))
+        assertFalse(CachePlan.aheadWaits(false, false, true, 10_000))   // on their way: until under 10 s
+        assertTrue(CachePlan.aheadWaits(false, false, true, 9_999))
+        assertFalse(CachePlan.aheadWaits(true, false, false, 0))        // the player fetching nothing: they go
+        assertFalse(CachePlan.aheadWaits(false, false, false, 0))
+    }
+
+    @Test fun aPausedLossIsKept() {
+        assertTrue(PausedLoss.keep(2001, playing = false))    // the connection failed while paused: kept
+        assertTrue(PausedLoss.keep(2004, playing = false))    // an HTTP error from where it was
+        assertFalse(PausedLoss.keep(2001, playing = true))    // playing: skipped and told, as ever
+        assertFalse(PausedLoss.keep(3001, playing = false))   // the file itself is bad: not the network's
+        assertFalse(PausedLoss.keep(1000, playing = false))
+    }
+
+    @Test fun thePlayingTrackKept() {
+        assertEquals("t42:opus96", PlayKeep.keyOf(PhoneStream.filePath("42", "opus96")))
+        assertEquals("t42:opus", PlayKeep.keyOf(PhoneStream.filePath("42", "opus")))
+        assertEquals("t42:orig", PlayKeep.keyOf(PhoneStream.filePath("42", null)))
+        assertNull(PlayKeep.keyOf(PhoneStream.trackPath("p", 3, "opus")))   // the player's bytes: not a library file's
+        assertNull(PlayKeep.keyOf("/musicd/api/phone/file?id=42&q=opus&kbps=64"))
+        assertNull(PlayKeep.keyOf("/musicd/api/phone/file?id=../42"))
+        assertEquals(0L, PlayKeep.skipAt(0, 0))           // from its start
+        assertEquals(4096L, PlayKeep.skipAt(0, 4096))     // opened again from the start: what is kept skipped
+        assertEquals(0L, PlayKeep.skipAt(4096, 4096))     // on from where it stopped
+        assertEquals(-1L, PlayKeep.skipAt(900_000, 4096)) // a look at its end: not kept this time
+    }
+
     @Test fun playingOnInLyrionsOrder() {
         val order = listOf("5", "6", "7")
         val held = setOf("5", "6", "7")::contains

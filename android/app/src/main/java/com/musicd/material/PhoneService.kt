@@ -19,14 +19,18 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -50,6 +54,8 @@ class PhoneService : Service() {
     private var ahead: PhoneAhead? = null
     private val cache by lazy { TrackCache(this) }
     @Volatile private var playerId: String? = null
+    /** The plugin sends a track by its id as it is made (it said so at hello: PhoneStream.pm); an older one doesn't. */
+    @Volatile private var streams = false
     /** The sink, once the player is built: whether the DAC is what plays. */
     @Volatile private var usbSink: UsbAudioSink? = null
     private val onUsb: () -> Unit = { main.post { usbChanged() } }
@@ -96,8 +102,7 @@ class PhoneService : Service() {
         val base = Reach.base ?: Reach.resolve(this)?.base
         if (base == null) { main.postDelayed({ if (relay == null) work.execute { hello() } }, 15_000); return }
         val id = runCatching {
-            Lyrion.post(base, "/musicd/api/phone/hello", JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this))
-                .put("max_rate", 192000), 30_000).text("player_id").ifEmpty { null }
+            Lyrion.post(base, "/musicd/api/phone/hello", helloBody(), 30_000).also { streams = it.optBoolean("streams") }.text("player_id").ifEmpty { null }
         }.getOrNull()
         if (id == null) { main.postDelayed({ if (relay == null) work.execute { hello() } }, 15_000); return }
         playerId = id
@@ -113,9 +118,9 @@ class PhoneService : Service() {
         val s = PhoneSession(this, id, NOTIFICATION, CHANNEL, media, pauseHere = { player?.pause() },
             ownButton = { b, ms -> relay?.ownButton(b, ms) }).also { session = it; it.start(); it.soundOn(usbSink?.usb == true) }
         ahead?.stop()
-        val a = PhoneAhead(this, id, cache).also { ahead = it }
+        val a = PhoneAhead(this, id, cache, waits = { relay?.aheadWaits == true }).also { ahead = it }
         val form = { Reach.form(this) }
-        relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow,
+        relay = PhoneRelay(p, id, sources, PhoneVolume(this), form, rehello = ::rehelloNow, byIdSources = byId, streams = { streams },
             onSay = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }, changed = s::changed, cache = cache, ahead = a,
             playingOn = s::playingOn, inTouch = s::inTouch).also { it.start() }
         ready = id
@@ -125,26 +130,60 @@ class PhoneService : Service() {
     private fun rehelloNow(): Boolean {
         val base = Reach.base ?: return false
         return runCatching {
-            Lyrion.post(base, "/musicd/api/phone/hello", JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this)).put("max_rate", 192000), 30_000)
+            streams = Lyrion.post(base, "/musicd/api/phone/hello", helloBody(), 30_000).optBoolean("streams")
             true
         }.getOrDefault(false)
     }
 
-    /** Each address resolved where Lyrion is now; a connection gone quiet given up on in seconds, and asked again. */
-    private val sources by lazy {
-        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5_000).setReadTimeoutMs(65_000).setAllowCrossProtocolRedirects(true)
-        // A track from the phone's cache is a file of its own; any other is a path on Lyrion, sent where it is now.
-        val routed = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
+    /** What the phone says at hello: who it is, the highest rate it takes, and that it plays a track as it is made. */
+    private fun helloBody() = JSONObject().put("device_id", Store.deviceId(this)).put("name", Store.phoneName(this))
+        .put("max_rate", 192000).put("streams", true)
+
+    /**
+     * Each address resolved where Lyrion is now (a track from the phone's cache is a file of its own; any other is a path
+     * on Lyrion, sent where it is now); a connection gone quiet given up on, and asked again.
+     */
+    private fun routed(readTimeoutMs: Int): DataSource.Factory {
+        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5_000).setReadTimeoutMs(readTimeoutMs).setAllowCrossProtocolRedirects(true)
+        return ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
             if (spec.uri.scheme != null) return@Factory spec
             val base = Reach.base ?: throw java.io.IOException("Lyrion can't be reached")
             val there = spec.withUri(Uri.parse(base.trimEnd('/') + spec.uri.toString()))
             Lyrion.login?.let { there.withAdditionalHeaders(mapOf("Authorization" to it)) } ?: there
         }
-        DefaultMediaSourceFactory(routed)
+    }
+
+    /**
+     * Mallard's (and Mandarin's): a fetch that fails (no network for a moment, the Wi-Fi left behind) is tried again
+     * quickly and for a good while, from where it stopped, while the music plays on from what is held.
+     */
+    private val retrying = object : DefaultLoadErrorHandlingPolicy(RETRIES) {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val d = super.getRetryDelayMsFor(info)
+            return if (d == C.TIME_UNSET) d else minOf(500L * info.errorCount, 2_000L)
+        }
+    }
+
+    /** The player's bytes and the phone's cache: the relay's /phone/track holds its answer until it is all there (a minute). */
+    private val sources by lazy { DefaultMediaSourceFactory(routed(65_000)).setLoadErrorHandlingPolicy(retrying) }
+
+    /**
+     * A track by its id (Mallard's slowHttp): the plugin sends it as it is made, so its first bytes can be a few seconds
+     * coming, and a seek in one not yet whole waits for it; kept in the phone's cache as it plays (PlayKeeping), when the
+     * phone keeps tracks at all (Settings: tracks ahead).
+     */
+    private val byId by lazy {
+        val files = routed(30_000)
+        DefaultMediaSourceFactory(DataSource.Factory { PlayKeeping(files.createDataSource(), cache) { Store.aheadCount(this) > 0 } })
+            .setLoadErrorHandlingPolicy(retrying)
     }
 
     /** The one player, built once: its audio through WordsSink and UsbAudioSink, so a USB DAC can take it. */
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this, renderers())
+        // Mallard's (Mandarin's): the playing track fetched whole as fast as the network allows, so leaving the house is
+        // heard from what is on the phone. Up to 30 minutes or 48 MB ahead; playing starts at 1.5 s held.
+        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(AHEAD_MS, AHEAD_MS, 1_500, 3_000)
+            .setTargetBufferBytes(AHEAD_BYTES).setPrioritizeTimeOverSizeThresholds(false).build())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -218,6 +257,9 @@ class PhoneService : Service() {
         /** The phone's player id once Lyrion has it (hello done): what the car plays on. */
         @Volatile var ready: String? = null
             private set
+        private const val AHEAD_MS = 30 * 60_000
+        private const val AHEAD_BYTES = 48 * 1024 * 1024
+        private const val RETRIES = 40
         private const val CHANNEL = "phone"
         private const val NOTIFICATION = 1
         const val ACTION_BUTTON = "button"
