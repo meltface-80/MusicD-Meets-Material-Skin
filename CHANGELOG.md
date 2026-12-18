@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.14 (plugin 100.1.1.14, app 1.1.14) - 14 Dec 2026
+## 1.1.15 (plugin 100.1.1.15, app 1.1.15) - 18 Dec 2026
 
 ### Changed
 - Away from home, playback now works as Mallard's does (owner, 18 Dec: "This version and that version should have no
